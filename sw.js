@@ -1,5 +1,5 @@
 /* Slateboard offline service worker */
-const CACHE_NAME = 'slateboard-v1';
+const CACHE_NAME = 'slateboard-v2';
 
 const APP_SHELL = [
   './',
