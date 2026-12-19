@@ -173,6 +173,11 @@
       position:absolute; inset:0;
       transition:transform 210ms var(--ease), opacity 210ms var(--ease);
     }
+    .world-layer {
+      position:absolute; inset:0;
+      transform-origin:0 0;
+      will-change:transform;
+    }
     .stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
     #bgCanvas { z-index:1; }
     #strokeCanvas { z-index:2; }
@@ -460,8 +465,10 @@
 
     <main class="stage" id="stage">
       <div class="stage-inner" id="stageInner">
-        <canvas id="bgCanvas"></canvas>
-        <canvas id="strokeCanvas"></canvas>
+        <div class="world-layer" id="worldLayer">
+          <canvas id="bgCanvas"></canvas>
+          <canvas id="strokeCanvas"></canvas>
+        </div>
         <canvas id="liveCanvas"></canvas>
       </div>
     </main>
@@ -627,6 +634,7 @@
             <div class="pop-label"><span>Cluster distance</span><span class="tabular" id="clusterVal">200 px</span></div>
             <input type="range" id="clusterSlider" min="100" max="400" step="10" value="200" />
           </div>
+          <div class="row"><span>2 close touches trigger palm (may affect pinch)</span><button class="toggle" id="togCluster2" role="switch" aria-checked="false"></button></div>
           <div class="row"><span>Backup 1: "Hold to erase" button</span><button class="toggle" id="togB1" role="switch" aria-checked="true"></button></div>
           <div class="row"><span>Backup 2: 3-finger cluster erase</span><button class="toggle" id="togB2" role="switch" aria-checked="true"></button></div>
           <div class="row"><span>Backup 3: 2-finger hold 400ms erase</span><button class="toggle" id="togB3" role="switch" aria-checked="false"></button></div>
@@ -746,8 +754,9 @@
   const PRESET_COLORS = ['#f4f6fb','#cbd5e1','#7c93c3','#60a5fa','#38bdf8','#4ade80','#facc15','#fb923c','#f87171','#f472b6','#a78bfa','#111827'];
   const DEFAULT_SETTINGS = {
     theme: 'fluent', mode: 'dark',
-    palmEnabled: true, palmThreshold: 34, fingerBaseline: 18,
-    zoneLingerMs: 350, clusterDist: 200, sensitivity: 'medium',
+    palmEnabled: true, palmThreshold: 38, fingerBaseline: 18,
+    zoneLingerMs: 350, clusterDist: 180, sensitivity: 'medium',
+    cluster2Enabled: false,
     backup1Enabled: true, backup2Enabled: true, backup3Enabled: false,
     swipe4Enabled: true, eraserMode: 'stroke', debugOverlay: false,
     sidebarOpen: true,
@@ -855,9 +864,10 @@
 
   let dirtyBg = true, dirtyStrokes = true, dirtyLive = true, rafId = 0, saveTimer = 0;
   let calState = null, deferredInstall = null, openEditorEl = null;
+  let baseView = { x: 0, y: 0, scale: 1 }, viewTransforming = false, wheelSettleTimer = 0;
 
   // DOM refs
-  const appEl = $('app'), stageEl = $('stage'), stageInner = $('stageInner');
+  const appEl = $('app'), stageEl = $('stage'), stageInner = $('stageInner'), worldLayer = $('worldLayer');
   const bgCanvas = $('bgCanvas'), strokeCanvas = $('strokeCanvas'), liveCanvas = $('liveCanvas');
   const bgCtx = bgCanvas.getContext('2d'), strokeCtx = strokeCanvas.getContext('2d'), liveCtx = liveCanvas.getContext('2d');
   const sidebarEl = $('sidebar'), pageListEl = $('pageList');
@@ -943,6 +953,7 @@
     document.querySelectorAll('[data-sens-btn]').forEach((b) => b.classList.toggle('active', b.dataset.sensBtn === settings.sensitivity));
 
     $('togPalm').setAttribute('aria-checked', String(settings.palmEnabled));
+    $('togCluster2').setAttribute('aria-checked', String(!!settings.cluster2Enabled));
     $('togB1').setAttribute('aria-checked', String(settings.backup1Enabled));
     $('togB2').setAttribute('aria-checked', String(settings.backup2Enabled));
     $('togB3').setAttribute('aria-checked', String(settings.backup3Enabled));
@@ -977,13 +988,38 @@
   /* =====================================================================
      CANVAS SIZING & VIEWPORT
      ===================================================================== */
+  function applyGpuViewTransform() {
+    if (!viewTransforming) {
+      viewTransforming = true;
+      baseView = { ...baseView };
+      liveCtx.save(); liveCtx.setTransform(1, 0, 0, 1, 0, 0); liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height); liveCtx.restore();
+    }
+    const ds = view.scale / baseView.scale;
+    const dx = view.x - baseView.x * ds;
+    const dy = view.y - baseView.y * ds;
+    worldLayer.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${ds.toFixed(4)})`;
+  }
+  function commitGpuViewTransform() {
+    if (!viewTransforming) return;
+    viewTransforming = false;
+    worldLayer.style.transform = '';
+    baseView = { x: view.x, y: view.y, scale: view.scale };
+    markDirty(true, true, true);
+    scheduleZoomRerender();
+  }
+  function syncBaseView() {
+    viewTransforming = false;
+    worldLayer.style.transform = '';
+    baseView = { x: view.x, y: view.y, scale: view.scale };
+  }
   function resizeCanvases() {
     const r = stageEl.getBoundingClientRect();
     stageW = Math.max(1, r.width); stageH = Math.max(1, r.height);
-    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     [bgCanvas, strokeCanvas, liveCanvas].forEach((c) => {
       c.width = Math.round(stageW * dpr); c.height = Math.round(stageH * dpr);
     });
+    syncBaseView();
     markDirty(true, true, true);
     scheduleZoomRerender();
   }
@@ -992,6 +1028,7 @@
     view.scale = clamp(Math.min((stageW - pad * 2) / p.width, (stageH - pad * 2) / p.height), 0.1, 4);
     view.x = (stageW - p.width * view.scale) * 0.5;
     view.y = (stageH - p.height * view.scale) * 0.5;
+    syncBaseView();
     zoomChip.textContent = Math.round(view.scale * 100) + '%';
     markDirty(true, true, true);
     ensurePageBgLoaded(p);
@@ -1147,8 +1184,10 @@
     rafId = 0;
     const page = currentPage();
     tickPalmZone();
-    if (dirtyBg) { renderBg(page); dirtyBg = false; }
-    if (dirtyStrokes) { renderStrokes(page); dirtyStrokes = false; }
+    if (!viewTransforming) {
+      if (dirtyBg) { renderBg(page); dirtyBg = false; baseView = { x: view.x, y: view.y, scale: view.scale }; }
+      if (dirtyStrokes) { renderStrokes(page); dirtyStrokes = false; baseView = { x: view.x, y: view.y, scale: view.scale }; }
+    }
     if (dirtyLive || laserTrail.length > 0 || palmZone.active) {
       renderLive(page); dirtyLive = false;
       if (laserTrail.length > 0 || palmZone.active) {
@@ -1188,16 +1227,13 @@
     bgCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas-void').trim() || '#0d121a';
     bgCtx.fillRect(0, 0, stageW, stageH);
     bgCtx.translate(view.x, view.y); bgCtx.scale(view.scale, view.scale);
-    if (settings.mode !== 'amoled') {
-      bgCtx.save(); bgCtx.shadowColor = settings.mode === 'light' ? 'rgba(24,32,44,0.14)' : 'rgba(0,0,0,0.45)';
-      bgCtx.shadowBlur = 24; bgCtx.fillStyle = resolvePageBgHex(page); bgCtx.fillRect(0, 0, page.width, page.height); bgCtx.restore();
-    } else {
-      bgCtx.fillStyle = resolvePageBgHex(page); bgCtx.fillRect(0, 0, page.width, page.height);
-    }
+    // Crisp flat frame (avoids slow software shadowBlur on every redraw)
+    bgCtx.fillStyle = resolvePageBgHex(page);
+    bgCtx.fillRect(0, 0, page.width, page.height);
     const bg = getBgDrawable(page);
     if (bg) bgCtx.drawImage(bg, 0, 0, page.width, page.height);
     else drawPagePattern(bgCtx, page, page.width, page.height);
-    bgCtx.strokeStyle = settings.mode === 'amoled' ? '#1a1a1a' : settings.mode === 'light' ? 'rgba(24,32,44,0.12)' : 'rgba(169,184,218,0.16)';
+    bgCtx.strokeStyle = settings.mode === 'amoled' ? '#1a1a1a' : settings.mode === 'light' ? 'rgba(24,32,44,0.14)' : 'rgba(169,184,218,0.18)';
     bgCtx.lineWidth = Math.max(1 / view.scale, 1); bgCtx.strokeRect(0, 0, page.width, page.height);
     bgCtx.restore();
   }
@@ -1700,19 +1736,19 @@
 
     if (settings.palmEnabled && e.pointerType === 'touch') {
       const thr = effectivePalmThreshold(), cDist = effectiveClusterDist();
-      // Rule 1: contact size > threshold
+      // Rule 1: contact size > threshold (always reliable when tablet reports size)
       if (c.maxDim > thr) {
         st.role = 'palm';
         feedPalmZone(c.x, c.y, c.w * 0.5, c.h * 0.5, c.angle, 'size');
         return;
       }
-      // Rule 2: touch starts within ~250px of an existing lingering palm zone
+      // Rule 2: touch starts inside an already active/lingering palm zone
       if (isNearActiveZone(c.x, c.y)) {
         st.role = 'palm';
         feedPalmZone(c.x, c.y, Math.max(18, c.w * 0.5), Math.max(18, c.h * 0.5), c.angle, 'near-zone');
         return;
       }
-      // Rule 3: Backup 2 — 3 fingers together within ~150px
+      // Rule 3: Backup 2 — 3 fingers together within ~150px (2 fingers remain pan/zoom!)
       if (settings.backup2Enabled && touchList.length === 3) {
         const a = touchList[0][1], b = touchList[1][1], d3 = touchList[2][1];
         if (dist(a.x, a.y, b.x, b.y) <= THREE_FINGER_DIST && dist(a.x, a.y, d3.x, d3.y) <= THREE_FINGER_DIST && dist(b.x, b.y, d3.x, d3.y) <= THREE_FINGER_DIST) {
@@ -1724,25 +1760,30 @@
           return;
         }
       }
-      // Rule 4: 3+ pointerdowns within 300ms within clusterDist
-      const nearDowns = recentDowns.filter((d) => dist(d.x, d.y, c.x, c.y) <= cDist);
-      if (nearDowns.length >= 3) {
-        st.role = 'palm';
-        const cx = nearDowns.reduce((s, d) => s + d.x, 0) / nearDowns.length;
-        const cy = nearDowns.reduce((s, d) => s + d.y, 0) / nearDowns.length;
-        feedPalmZone(cx, cy, 42, 42, 0, 'burst-3');
-        return;
+      // Rule 4: 3+ rapid pointerdowns within 300ms in a tight spot (not during active pinch)
+      if (!activePinch) {
+        const nearDowns = recentDowns.filter((d) => dist(d.x, d.y, c.x, c.y) <= Math.min(cDist, 120));
+        if (nearDowns.length >= 3) {
+          st.role = 'palm';
+          const cx = nearDowns.reduce((s, d) => s + d.x, 0) / nearDowns.length;
+          const cy = nearDowns.reduce((s, d) => s + d.y, 0) / nearDowns.length;
+          feedPalmZone(cx, cy, 42, 42, 0, 'burst-3');
+          return;
+        }
       }
-      // Rule 5: 2+ touches down within clusterDist (~200px)
-      const nearTouches = touchList.filter(([, s]) => dist(s.x, s.y, c.x, c.y) <= cDist);
-      if (nearTouches.length >= 2) {
-        nearTouches.forEach(([, s]) => { s.role = 'palm'; });
-        const cx = nearTouches.reduce((s, [, p]) => s + p.x, 0) / nearTouches.length;
-        const cy = nearTouches.reduce((s, [, p]) => s + p.y, 0) / nearTouches.length;
-        const rx = Math.max(...nearTouches.map(([, p]) => Math.abs(p.x - cx)), 28);
-        const ry = Math.max(...nearTouches.map(([, p]) => Math.abs(p.y - cy)), 28);
-        feedPalmZone(cx, cy, rx, ry, 0, 'cluster-2');
-        return;
+      // Rule 5 (opt-in only, OFF by default so 2-finger pinch/pan never misfires)
+      if (settings.cluster2Enabled) {
+        const tight = Math.min(cDist, 125);
+        const nearTouches = touchList.filter(([, s]) => dist(s.x, s.y, c.x, c.y) <= tight);
+        if (nearTouches.length >= 2) {
+          nearTouches.forEach(([, s]) => { s.role = 'palm'; });
+          const cx = nearTouches.reduce((s, [, p]) => s + p.x, 0) / nearTouches.length;
+          const cy = nearTouches.reduce((s, [, p]) => s + p.y, 0) / nearTouches.length;
+          const rx = Math.max(...nearTouches.map(([, p]) => Math.abs(p.x - cx)), 28);
+          const ry = Math.max(...nearTouches.map(([, p]) => Math.abs(p.y - cy)), 28);
+          feedPalmZone(cx, cy, rx, ry, 0, 'cluster-2');
+          return;
+        }
       }
     }
 
@@ -1753,10 +1794,11 @@
       return;
     }
 
-    // Two wide-apart fingers => pinch-zoom & pan (plus optional Backup 3 hold-still 400ms)
+    // Two fingers => silky GPU pan & pinch-zoom (plus optional Backup 3 hold-still 400ms)
     const fingers = [...pointers.entries()].filter(([, s]) => s.role === 'finger');
     if (fingers.length >= 2) {
       cancelStrokeCleanly();
+      commitGpuViewTransform(); // ensure baseView is synced before starting pinch
       const [[id1, p1], [id2, p2]] = fingers;
       activePinch = { id1, id2, lastMid: { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 }, lastDist: Math.max(10, dist(p1.x, p1.y, p2.x, p2.y)) };
       if (settings.backup3Enabled && fingers.length === 2) {
@@ -1803,15 +1845,17 @@
           turnPageBySwipe(mdx < 0 ? 1 : -1);
           return;
         }
-        // Hold off erasing for the first 120ms; after that fall back to palm zone
+        // Hold off erasing for the first 120ms; only erase if tightly clustered afterwards
         if (now - fourSwipe.startAt < SWIPE_HOLDOFF_MS) return;
         fourSwipe.heldOff = false;
-        fTouches.forEach((p) => { p.role = 'palm'; });
         const cx = fTouches.reduce((s, p) => s + p.x, 0) / 4;
         const cy = fTouches.reduce((s, p) => s + p.y, 0) / 4;
         const rx = Math.max(...fTouches.map((p) => Math.abs(p.x - cx)), 36);
         const ry = Math.max(...fTouches.map((p) => Math.abs(p.y - cy)), 36);
-        feedPalmZone(cx, cy, rx, ry, 0, 'cluster-2');
+        if (settings.palmEnabled && Math.max(rx, ry) <= 140) {
+          fTouches.forEach((p) => { p.role = 'palm'; });
+          feedPalmZone(cx, cy, rx, ry, 0, 'cluster-4');
+        }
         return;
       }
     }
@@ -1847,7 +1891,9 @@
     if (activePinch) {
       if (activePinch.panId === e.pointerId) {
         view.x += latest.x - activePinch.lastMid.x; view.y += latest.y - activePinch.lastMid.y;
-        activePinch.lastMid = { x: latest.x, y: latest.y }; markDirty(true, true, true); return;
+        activePinch.lastMid = { x: latest.x, y: latest.y };
+        applyGpuViewTransform();
+        return;
       }
       const p1 = pointers.get(activePinch.id1), p2 = pointers.get(activePinch.id2);
       if (p1 && p2) {
@@ -1858,7 +1904,7 @@
         view.y = mid.y - (activePinch.lastMid.y - view.y) * er;
         view.scale = ns; activePinch.lastMid = mid; activePinch.lastDist = d;
         zoomChip.textContent = Math.round(view.scale * 100) + '%';
-        markDirty(true, true, true); scheduleZoomRerender();
+        applyGpuViewTransform();
       }
       return;
     }
@@ -1890,7 +1936,10 @@
       if (activeDragSel.moved) { pushUndo(currentPage(), activeDragSel.preSnapshot); scheduleSave(); queueThumb(currentPage().id, true); }
       activeDragSel = null; return;
     }
-    if (activePinch && [...pointers.values()].filter((p) => p.role === 'finger').length < 2) activePinch = null;
+    if (activePinch && (activePinch.panId === e.pointerId || [...pointers.values()].filter((p) => p.role === 'finger').length < 2)) {
+      activePinch = null;
+      commitGpuViewTransform();
+    }
     if (pendingStroke && pendingStroke.pointerId === e.pointerId) {
       const ps = pendingStroke; clearTimeout(ps.timer); pendingStroke = null;
       if (e.type === 'pointerup' && !palmZone.active && !holdEraseDown && !fourSwipe) {
@@ -1913,7 +1962,9 @@
     const ns = clamp(view.scale * Math.exp(-e.deltaY * 0.0014), 0.1, 6), er = ns / view.scale;
     view.x = sx - (sx - view.x) * er; view.y = sy - (sy - view.y) * er; view.scale = ns;
     zoomChip.textContent = Math.round(view.scale * 100) + '%';
-    markDirty(true, true, true); scheduleZoomRerender();
+    applyGpuViewTransform();
+    clearTimeout(wheelSettleTimer);
+    wheelSettleTimer = setTimeout(commitGpuViewTransform, 140);
   }, { passive: false });
 
   function turnPageBySwipe(dir) {
@@ -2651,6 +2702,7 @@
   document.querySelectorAll('[data-sens-btn]').forEach((b) => b.addEventListener('click', () => { settings.sensitivity = b.dataset.sensBtn; saveSettings(); applyTheme(); }));
 
   $('togPalm').addEventListener('click', () => { settings.palmEnabled = !settings.palmEnabled; saveSettings(); applyTheme(); });
+  $('togCluster2').addEventListener('click', () => { settings.cluster2Enabled = !settings.cluster2Enabled; saveSettings(); applyTheme(); });
   $('togB1').addEventListener('click', () => { settings.backup1Enabled = !settings.backup1Enabled; saveSettings(); applyTheme(); applyToolbarLayout(); });
   $('togB2').addEventListener('click', () => { settings.backup2Enabled = !settings.backup2Enabled; saveSettings(); applyTheme(); });
   $('togB3').addEventListener('click', () => { settings.backup3Enabled = !settings.backup3Enabled; saveSettings(); applyTheme(); });
