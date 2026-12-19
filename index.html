@@ -1,0 +1,3869 @@
+<!doctype html>
+<html lang="en" data-theme="fluent" data-mode="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Slateboard</title>
+  <meta name="description" content="Offline touch-first whiteboard PWA with calibrated palm eraser, smooth drawing, and PDF/PPTX annotation." />
+  <meta property="og:title" content="Slateboard" />
+  <meta property="og:description" content="Offline touch-first whiteboard PWA with calibrated palm eraser, smooth drawing, and PDF/PPTX annotation." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#111622" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Slateboard" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" defer></script>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS: 4 Themes × 3 Modes (Light / Dark / AMOLED Black)
+       Accent: Moonlight Slate Blue (#7C93C3 / #A9B8DA / #4A5C85)
+       ===================================================================== */
+    :root {
+      --accent: #7c93c3;
+      --accent-light: #a9b8da;
+      --accent-dark: #4a5c85;
+      --accent-soft: rgba(124, 147, 195, 0.16);
+      --accent-ring: rgba(124, 147, 195, 0.42);
+      --danger: #d96b6b;
+      --danger-soft: rgba(217, 107, 107, 0.15);
+      --ok: #6bbf96;
+
+      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+      --radius: 12px;
+      --radius-sm: 8px;
+      --blur: 0px;
+      --saturate: 100%;
+      --border-w: 1px;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.18);
+      --glow: none;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --dur: 180ms;
+
+      --topbar-h: 56px;
+      --sidebar-w: 224px;
+    }
+
+    /* ---------- FLUENT (Default) ---------- */
+    [data-theme="fluent"][data-mode="light"] {
+      --bg: #eef1f6;
+      --surface: #f8f9fc;
+      --surface-2: #edf0f6;
+      --surface-elev: #ffffff;
+      --canvas-bg: #fafbfd;
+      --canvas-void: #e6eaf2;
+      --text: #18202c;
+      --text-muted: #58657a;
+      --border: #d5dce7;
+      --border-strong: #bcc6d6;
+      --shadow: 0 10px 30px rgba(24, 32, 44, 0.11), 0 1px 3px rgba(24, 32, 44, 0.06);
+      --shadow-sm: 0 2px 8px rgba(24, 32, 44, 0.08);
+      --radius: 12px;
+      --blur: 0px;
+      --glow: none;
+    }
+    [data-theme="fluent"][data-mode="dark"] {
+      --bg: #121721;
+      --surface: #1a2130;
+      --surface-2: #222b3d;
+      --surface-elev: #1f2738;
+      --canvas-bg: #151b26;
+      --canvas-void: #0d121a;
+      --text: #e8edf6;
+      --text-muted: #93a0b8;
+      --border: #2a354a;
+      --border-strong: #3a4864;
+      --shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+      --radius: 12px;
+      --blur: 0px;
+      --glow: none;
+    }
+    [data-theme="fluent"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #000000;
+      --surface-2: #0a0c10;
+      --surface-elev: #000000;
+      --canvas-bg: #000000;
+      --canvas-void: #000000;
+      --text: #f0f4fa;
+      --text-muted: #8b96a8;
+      --border: #1a1a1a;
+      --border-strong: #2c2f38;
+      --shadow: none;
+      --shadow-sm: none;
+      --radius: 12px;
+      --blur: 0px;
+      --glow: none;
+    }
+
+    /* ---------- GLASS ---------- */
+    [data-theme="glass"][data-mode="light"] {
+      --bg: linear-gradient(135deg, #e7edf8 0%, #f1f4fa 52%, #e3e9f5 100%);
+      --surface: rgba(255, 255, 255, 0.66);
+      --surface-2: rgba(235, 240, 250, 0.56);
+      --surface-elev: rgba(255, 255, 255, 0.78);
+      --canvas-bg: #fafbfd;
+      --canvas-void: #e2e8f3;
+      --text: #151e2c;
+      --text-muted: #4f5e75;
+      --border: rgba(255, 255, 255, 0.72);
+      --border-strong: rgba(124, 147, 195, 0.35);
+      --shadow: 0 12px 36px rgba(42, 58, 92, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --shadow-sm: 0 4px 14px rgba(42, 58, 92, 0.10);
+      --radius: 16px;
+      --blur: 18px;
+      --saturate: 155%;
+      --glow: 0 0 24px rgba(124, 147, 195, 0.18);
+    }
+    [data-theme="glass"][data-mode="dark"] {
+      --bg: #0f1420;
+      --surface: rgba(24, 32, 48, 0.68);
+      --surface-2: rgba(34, 44, 66, 0.52);
+      --surface-elev: rgba(28, 38, 56, 0.78);
+      --canvas-bg: #151b26;
+      --canvas-void: #0d121c;
+      --text: #ebf0fa;
+      --text-muted: #9aa8c2;
+      --border: rgba(200, 216, 245, 0.14);
+      --border-strong: rgba(169, 184, 218, 0.28);
+      --shadow: 0 16px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.30);
+      --radius: 16px;
+      --blur: 20px;
+      --saturate: 160%;
+      --glow: 0 0 26px rgba(124, 147, 195, 0.16);
+    }
+    [data-theme="glass"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: rgba(0, 0, 0, 0.82);
+      --surface-2: rgba(12, 14, 18, 0.82);
+      --surface-elev: rgba(0, 0, 0, 0.90);
+      --canvas-bg: #000000;
+      --canvas-void: #000000;
+      --text: #f0f4fa;
+      --text-muted: #8b96a8;
+      --border: #1a1a1a;
+      --border-strong: #2c2f38;
+      --shadow: none;
+      --shadow-sm: none;
+      --radius: 16px;
+      --blur: 8px;
+      --saturate: 110%;
+      --glow: none;
+    }
+
+    /* ---------- MINIMAL ---------- */
+    [data-theme="minimal"][data-mode="light"] {
+      --bg: #ffffff;
+      --surface: #fcfcfd;
+      --surface-2: #f4f5f7;
+      --surface-elev: #ffffff;
+      --canvas-bg: #fbfbfc;
+      --canvas-void: #f0f2f5;
+      --text: #1c1f24;
+      --text-muted: #676f7d;
+      --border: #e5e8ed;
+      --border-strong: #cfd5df;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-sm: none;
+      --radius: 6px;
+      --blur: 0px;
+      --glow: none;
+    }
+    [data-theme="minimal"][data-mode="dark"] {
+      --bg: #14171c;
+      --surface: #181c22;
+      --surface-2: #1f242c;
+      --surface-elev: #1a1f26;
+      --canvas-bg: #161a21;
+      --canvas-void: #101318;
+      --text: #e6e9ef;
+      --text-muted: #8c95a6;
+      --border: #262c36;
+      --border-strong: #363e4c;
+      --shadow: none;
+      --shadow-sm: none;
+      --radius: 6px;
+      --blur: 0px;
+      --glow: none;
+    }
+    [data-theme="minimal"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #000000;
+      --surface-2: #07080a;
+      --surface-elev: #000000;
+      --canvas-bg: #000000;
+      --canvas-void: #000000;
+      --text: #f0f2f5;
+      --text-muted: #858d9c;
+      --border: #1a1a1a;
+      --border-strong: #2b2e36;
+      --shadow: none;
+      --shadow-sm: none;
+      --radius: 6px;
+      --blur: 0px;
+      --glow: none;
+    }
+
+    /* ---------- NEON ---------- */
+    [data-theme="neon"][data-mode="light"] {
+      --bg: #f1f4fa;
+      --surface: #ffffff;
+      --surface-2: #e7edf8;
+      --surface-elev: #ffffff;
+      --canvas-bg: #f9fbff;
+      --canvas-void: #e2e8f6;
+      --text: #111827;
+      --text-muted: #4b5a78;
+      --border: rgba(124, 147, 195, 0.55);
+      --border-strong: #7c93c3;
+      --shadow: 0 0 0 1px rgba(124, 147, 195, 0.25), 0 8px 24px rgba(74, 92, 133, 0.14);
+      --shadow-sm: 0 0 10px rgba(124, 147, 195, 0.22);
+      --radius: 10px;
+      --blur: 0px;
+      --glow: 0 0 14px rgba(124, 147, 195, 0.52);
+    }
+    [data-theme="neon"][data-mode="dark"] {
+      --bg: #0b0e15;
+      --surface: #101520;
+      --surface-2: #171e2d;
+      --surface-elev: #121826;
+      --canvas-bg: #121722;
+      --canvas-void: #080b11;
+      --text: #eef3fc;
+      --text-muted: #93a4c7;
+      --border: rgba(124, 147, 195, 0.42);
+      --border-strong: #a9b8da;
+      --shadow: 0 0 0 1px rgba(124, 147, 195, 0.22), 0 0 26px rgba(124, 147, 195, 0.22);
+      --shadow-sm: 0 0 14px rgba(124, 147, 195, 0.26);
+      --radius: 10px;
+      --blur: 0px;
+      --glow: 0 0 16px rgba(124, 147, 195, 0.65);
+    }
+    [data-theme="neon"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #000000;
+      --surface-2: #06080c;
+      --surface-elev: #000000;
+      --canvas-bg: #000000;
+      --canvas-void: #000000;
+      --text: #f2f6ff;
+      --text-muted: #8c9dc0;
+      --border: #1a1a1a;
+      --border-strong: #7c93c3;
+      --shadow: none;
+      --shadow-sm: none;
+      --radius: 10px;
+      --blur: 0px;
+      --glow: 0 0 10px rgba(124, 147, 195, 0.60);
+    }
+
+    /* =====================================================================
+       BASE RESET & ACCESSIBILITY
+       ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+      transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; padding: 0; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent-light);
+      outline-offset: 2px;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    /* =====================================================================
+       APP LAYOUT
+       ===================================================================== */
+    .app {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      background: var(--bg);
+      transition: background-color var(--dur) var(--ease);
+    }
+
+    /* ---------- TOP BAR ---------- */
+    .topbar {
+      position: relative; z-index: 40;
+      height: var(--topbar-h);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px;
+      padding: 0 10px;
+      padding-top: env(safe-area-inset-top, 0px);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      flex-shrink: 0;
+    }
+    .top-group { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .icon-btn {
+      min-width: 44px; min-height: 44px;
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 0 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      white-space: nowrap; flex-shrink: 0;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease), transform 120ms var(--ease);
+    }
+    .icon-btn:active { transform: scale(0.95); background: var(--accent-soft); }
+    .icon-btn.primary {
+      background: var(--accent);
+      color: #0e131d;
+      font-weight: 600;
+      box-shadow: var(--glow);
+    }
+    .icon-btn.primary:active { background: var(--accent-dark); color: #fff; }
+    .icon-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .btn-label { font-size: 13px; font-weight: 500; }
+
+    .doc-title {
+      min-width: 60px; max-width: 220px; width: clamp(80px, 18vw, 190px);
+      height: 36px; padding: 0 8px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      font-size: 14px; font-weight: 600;
+      color: var(--text);
+      text-overflow: ellipsis;
+      transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+    .doc-title:focus { border-color: var(--accent); background: var(--surface-2); outline: none; }
+    .page-meta {
+      font-size: 13px; color: var(--text-muted);
+      white-space: nowrap; flex-shrink: 0; padding: 0 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 3-way Light / Dark / AMOLED segmented control */
+    .mode-seg {
+      display: inline-flex; align-items: center;
+      padding: 3px; gap: 2px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .mode-seg button {
+      min-width: 40px; min-height: 36px;
+      padding: 0 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: calc(var(--radius-sm) - 3px);
+      font-size: 12px; font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+    .mode-seg button.active {
+      background: var(--accent);
+      color: #0e131d;
+      font-weight: 600;
+      box-shadow: var(--glow);
+    }
+
+    /* ---------- WORKSPACE ---------- */
+    .workspace {
+      position: relative; flex: 1; min-height: 0;
+      display: flex; overflow: hidden;
+    }
+
+    /* ---------- PAGE SIDEBAR ---------- */
+    .sidebar {
+      position: relative; z-index: 30;
+      width: var(--sidebar-w);
+      display: flex; flex-direction: column;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      transition: transform var(--dur) var(--ease), width var(--dur) var(--ease), opacity var(--dur) var(--ease), background-color var(--dur) var(--ease);
+      flex-shrink: 0;
+    }
+    .sidebar.collapsed {
+      width: 0; transform: translateX(-100%); opacity: 0; pointer-events: none; border-right-width: 0;
+    }
+    @media (max-width: 820px) {
+      .sidebar {
+        position: absolute; top: 0; bottom: 0; left: 0;
+        box-shadow: var(--shadow);
+      }
+      .sidebar.collapsed { width: var(--sidebar-w); }
+      .btn-label.hide-sm { display: none; }
+      .mode-seg.top-mode { display: none; }
+    }
+    .sidebar-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-head span { font-size: 13px; font-weight: 600; color: var(--text); }
+    .page-list {
+      flex: 1; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 10px;
+      touch-action: pan-y;
+    }
+    .page-item {
+      position: relative;
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 8px;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      border: 2px solid transparent;
+      cursor: grab;
+      transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease), background-color 150ms var(--ease);
+      touch-action: none;
+    }
+    .page-item.active {
+      border-color: var(--accent);
+      box-shadow: var(--glow);
+      background: var(--accent-soft);
+    }
+    .page-item.dragging {
+      opacity: 0.72; transform: scale(1.03); z-index: 10; cursor: grabbing;
+      box-shadow: var(--shadow);
+    }
+    .page-item.drop-target {
+      border-top-color: var(--accent-light);
+    }
+    .page-thumb-wrap {
+      width: 100%; aspect-ratio: 16 / 10;
+      border-radius: calc(var(--radius) - 4px);
+      overflow: hidden;
+      background: var(--canvas-bg);
+      border: 1px solid var(--border);
+    }
+    .page-thumb-wrap canvas { width: 100%; height: 100%; display: block; }
+    .page-item-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 4px; padding: 0 2px;
+    }
+    .page-num {
+      font-size: 12px; font-weight: 600; color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .page-item.active .page-num { color: var(--accent-light); }
+    [data-mode="light"] .page-item.active .page-num { color: var(--accent-dark); }
+    .page-del {
+      min-width: 32px; min-height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+    }
+    .page-del:active { background: var(--danger-soft); color: var(--danger); }
+    .sidebar-foot {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .bg-select-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 12px; color: var(--text-muted);
+    }
+    .bg-select-row select {
+      flex: 1; min-height: 36px; padding: 0 8px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text); font-size: 12px;
+    }
+
+    /* ---------- CANVAS STAGE (3 Layered Canvases) ---------- */
+    .stage {
+      position: relative; flex: 1; min-width: 0; min-height: 0;
+      overflow: hidden;
+      background: var(--canvas-void);
+      touch-action: none;
+    }
+    .stage canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    #bgCanvas { z-index: 1; }
+    #strokeCanvas { z-index: 2; }
+    #liveCanvas { z-index: 3; cursor: crosshair; }
+
+    /* Inline text editor on canvas */
+    .text-editor {
+      position: absolute; z-index: 25;
+      min-width: 140px; min-height: 44px;
+      padding: 6px 10px;
+      background: rgba(16, 22, 34, 0.72);
+      border: 2px solid var(--accent);
+      border-radius: 6px;
+      color: #fff;
+      font-family: var(--font-sans);
+      font-weight: 500;
+      line-height: 1.3;
+      outline: none;
+      resize: both;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ---------- FLOATING DRAGGABLE TOOLBAR ---------- */
+    .toolbar {
+      position: fixed; z-index: 50;
+      display: flex; align-items: center; gap: 4px;
+      padding: 6px;
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      touch-action: none;
+      transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), border-radius var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .toolbar.vertical { flex-direction: column; }
+    .toolbar.horizontal { flex-direction: row; flex-wrap: nowrap; max-width: calc(100vw - 16px); overflow-x: auto; }
+    .toolbar.collapsed {
+      padding: 0; border-radius: 999px;
+      width: 54px; height: 54px;
+      justify-content: center;
+      overflow: visible;
+    }
+    .toolbar.collapsed .tb-body { display: none; }
+    .toolbar.collapsed .tb-handle {
+      width: 54px; height: 54px; min-width: 54px; min-height: 54px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0e131d;
+      box-shadow: var(--glow);
+    }
+    .tb-handle {
+      min-width: 44px; min-height: 44px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: calc(var(--radius) - 4px);
+      color: var(--text-muted);
+      cursor: grab;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    .tb-handle:active { cursor: grabbing; background: var(--accent-soft); color: var(--text); }
+    .tb-body {
+      display: flex; align-items: center; gap: 4px;
+    }
+    .toolbar.vertical .tb-body { flex-direction: column; }
+    .toolbar.horizontal .tb-body { flex-direction: row; }
+    .tb-sep {
+      background: var(--border); flex-shrink: 0;
+    }
+    .toolbar.vertical .tb-sep { width: 28px; height: 1px; margin: 2px 0; }
+    .toolbar.horizontal .tb-sep { width: 1px; height: 28px; margin: 0 2px; }
+
+    .tool-btn {
+      position: relative;
+      min-width: 44px; min-height: 44px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: calc(var(--radius) - 4px);
+      color: var(--text);
+      flex-shrink: 0;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease), transform 110ms var(--ease);
+    }
+    .tool-btn:active { transform: scale(0.93); }
+    .tool-btn.active {
+      background: var(--accent);
+      color: #0e131d;
+      box-shadow: var(--glow);
+    }
+    .tool-btn svg { width: 21px; height: 21px; }
+    .color-swatch-btn {
+      width: 26px; height: 26px; border-radius: 999px;
+      border: 2px solid var(--border-strong);
+      background: #fff;
+    }
+
+    /* ---------- POPOVERS (Color/Width, Shapes, Export) ---------- */
+    .popover {
+      position: fixed; z-index: 60;
+      min-width: 248px; max-width: calc(100vw - 24px);
+      padding: 14px;
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      display: flex; flex-direction: column; gap: 12px;
+      animation: popIn 160ms var(--ease);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95) translateY(4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-label {
+      font-size: 12px; font-weight: 600; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .swatch-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+    }
+    .swatch {
+      width: 34px; height: 34px; border-radius: 999px;
+      border: 2px solid rgba(128, 128, 128, 0.35);
+      transition: transform 120ms var(--ease), border-color 120ms var(--ease);
+    }
+    .swatch.active { border-color: var(--accent-light); box-shadow: 0 0 0 2px var(--accent); transform: scale(1.08); }
+    .custom-color-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .custom-color-row input[type="color"] {
+      width: 48px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; padding: 2px; cursor: pointer;
+    }
+    .width-preview-box {
+      height: 36px; display: flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border);
+    }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px; border-radius: 999px; background: var(--border-strong);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8.5px;
+      border-radius: 999px; background: var(--accent);
+      border: 2px solid var(--surface-elev);
+      box-shadow: var(--glow);
+    }
+    input[type="range"]::-moz-range-track { height: 5px; border-radius: 999px; background: var(--border-strong); }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px; height: 20px; border-radius: 999px; background: var(--accent); border: 2px solid var(--surface-elev);
+    }
+    .shape-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .pop-action {
+      min-height: 44px; padding: 0 12px;
+      display: flex; align-items: center; gap: 8px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px; font-weight: 500;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .pop-action:active { background: var(--accent-soft); border-color: var(--accent); }
+    .pop-action.active { background: var(--accent); color: #0e131d; border-color: var(--accent); font-weight: 600; }
+
+    /* ---------- SETTINGS DRAWER / MODAL ---------- */
+    .backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(0, 0, 0, 0.52);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+      animation: fadeIn 150ms var(--ease);
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      width: min(560px, 100%); max-height: calc(100vh - 32px);
+      display: flex; flex-direction: column;
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+    .modal-body {
+      padding: 16px 18px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .sec { display: flex; flex-direction: column; gap: 10px; }
+    .sec-title {
+      font-size: 13px; font-weight: 600; color: var(--accent-light);
+      letter-spacing: 0.01em;
+    }
+    [data-mode="light"] .sec-title { color: var(--accent-dark); }
+    .sec-desc { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      min-height: 44px;
+    }
+    .row-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .theme-card {
+      min-height: 50px; padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      text-align: left;
+      transition: border-color 140ms var(--ease), background-color 140ms var(--ease), box-shadow 140ms var(--ease);
+    }
+    .theme-card strong { font-size: 13px; }
+    .theme-card span { font-size: 11.5px; color: var(--text-muted); }
+    .theme-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: var(--glow);
+    }
+    .toggle {
+      position: relative; width: 50px; height: 28px; flex-shrink: 0;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .toggle::after {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 20px; height: 20px; border-radius: 999px;
+      background: var(--text-muted);
+      transition: transform 150ms var(--ease), background-color 150ms var(--ease);
+    }
+    .toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+    .toggle[aria-checked="true"]::after { transform: translateX(22px); background: #0e131d; }
+
+    /* ---------- CALIBRATION OVERLAY ---------- */
+    .cal-overlay {
+      position: fixed; inset: 0; z-index: 95;
+      background: rgba(8, 11, 18, 0.84);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 24px; text-align: center;
+      touch-action: none;
+    }
+    .cal-box {
+      width: min(440px, 92vw); padding: 28px 24px;
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      border: 2px dashed var(--accent);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      touch-action: none;
+    }
+    .cal-box h3 { margin: 0; font-size: 18px; }
+    .cal-box p { margin: 0; font-size: 13.5px; color: var(--text-muted); line-height: 1.5; }
+    .cal-readout { font-family: var(--font-mono); font-size: 20px; color: var(--accent-light); font-variant-numeric: tabular-nums; }
+
+    /* ---------- PRESENTATION MODE ---------- */
+    .app.presenting .topbar,
+    .app.presenting .sidebar,
+    .app.presenting .toolbar {
+      opacity: 0; pointer-events: none;
+    }
+    .app.presenting .topbar { transform: translateY(-100%); height: 0; overflow: hidden; border: 0; padding: 0; }
+    .app.presenting .sidebar { width: 0; transform: translateX(-100%); border: 0; }
+    .exit-present {
+      position: fixed; top: 12px; right: 12px; z-index: 70;
+      min-width: 44px; min-height: 44px; padding: 0 12px;
+      display: none; align-items: center; gap: 6px;
+      border-radius: 999px;
+      background: rgba(16, 22, 34, 0.65);
+      border: 1px solid rgba(169, 184, 218, 0.35);
+      color: #eef3fc;
+      backdrop-filter: blur(8px);
+      font-size: 12px; font-weight: 500;
+    }
+    .app.presenting .exit-present { display: inline-flex; }
+
+    /* ---------- SELECTION BAR ---------- */
+    .sel-bar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 48;
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px;
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    /* ---------- DROPZONE OVERLAY ---------- */
+    .drop-veil {
+      position: fixed; inset: 12px; z-index: 90;
+      border-radius: var(--radius);
+      border: 3px dashed var(--accent);
+      background: rgba(124, 147, 195, 0.16);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 600; color: var(--text);
+      pointer-events: none;
+    }
+
+    /* ---------- TOAST ---------- */
+    .toast-wrap {
+      position: fixed; bottom: 20px; right: 20px; z-index: 100;
+      display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 40px));
+      pointer-events: none;
+    }
+    .toast {
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elev);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      color: var(--text);
+      font-size: 13px; line-height: 1.35;
+      pointer-events: auto;
+      animation: popIn 160ms var(--ease);
+    }
+    .toast.err { border-color: var(--danger); }
+    .toast.ok { border-color: var(--ok); }
+
+    /* ---------- DEBUG READOUT ---------- */
+    .debug-badge {
+      position: fixed; top: calc(var(--topbar-h) + 10px); right: 12px; z-index: 45;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(8, 12, 20, 0.86);
+      border: 1px solid var(--accent);
+      color: #dce6f7;
+      font-family: var(--font-mono); font-size: 11.5px; line-height: 1.45;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+      white-space: pre;
+    }
+    .zoom-chip {
+      position: fixed; bottom: 12px; right: 12px; z-index: 35;
+      min-height: 36px; padding: 0 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px; font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .zoom-chip:active { border-color: var(--accent); color: var(--text); }
+    .app.presenting .zoom-chip { display: none; }
+
+    /* ---------- OFFLINE NOTICE ---------- */
+    .offline-chip {
+      position: fixed; bottom: 12px; left: 12px; z-index: 35;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      background: var(--surface-elev); border: 1px solid var(--border-strong);
+      color: var(--text-muted); font-size: 12px;
+    }
+    .divider { height: 1px; background: var(--border); width: 100%; }
+    .kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div id="app" class="app">
+  <!-- TOP BAR -->
+  <header class="topbar" id="topbar">
+    <div class="top-group">
+      <button class="icon-btn" id="btnSidebar" aria-label="Toggle pages" title="Toggle pages">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <input class="doc-title" id="docTitle" type="text" value="Untitled Board" aria-label="Board title" />
+      <span class="page-meta" id="pageMeta">1 / 1</span>
+    </div>
+
+    <div class="top-group">
+      <div class="mode-seg top-mode" id="topModeSeg" role="radiogroup" aria-label="Color mode">
+        <button data-mode-btn="light" aria-label="Light mode">Light</button>
+        <button data-mode-btn="dark" aria-label="Dark mode">Dark</button>
+        <button data-mode-btn="amoled" aria-label="AMOLED black mode">AMOLED</button>
+      </div>
+      <button class="icon-btn hidden" id="btnInstallTop" aria-label="Install app" title="Install Slateboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span class="btn-label hide-sm">Install</span>
+      </button>
+      <button class="icon-btn" id="btnImport" aria-label="Import file" title="Import PDF, PPTX, image, or .board">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="btn-label hide-sm">Import</span>
+      </button>
+      <button class="icon-btn" id="btnExport" aria-label="Export board" title="Export PDF, PNG, or .board">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="btn-label hide-sm">Export</span>
+      </button>
+      <button class="icon-btn" id="btnPresent" aria-label="Presentation mode" title="Presentation mode (F11)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <!-- PAGE SIDEBAR -->
+    <aside class="sidebar" id="sidebar" aria-label="Pages sidebar">
+      <div class="sidebar-head">
+        <span>Pages</span>
+        <button class="icon-btn" id="btnAddPage" style="min-width:38px;min-height:38px" aria-label="Add page" title="Add page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+      <div class="page-list" id="pageList"></div>
+      <div class="sidebar-foot">
+        <div class="bg-select-row">
+          <label for="pageBgSelect">Page</label>
+          <select id="pageBgSelect" aria-label="Page background style">
+            <option value="auto">Theme Default</option>
+            <option value="white">White</option>
+            <option value="black">Black</option>
+            <option value="grid">Grid</option>
+            <option value="dotted">Dotted</option>
+            <option value="lined">Lined</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 3-LAYER CANVAS STAGE -->
+    <main class="stage" id="stage">
+      <canvas id="bgCanvas"></canvas>
+      <canvas id="strokeCanvas"></canvas>
+      <canvas id="liveCanvas"></canvas>
+    </main>
+  </div>
+
+  <!-- FLOATING DRAGGABLE TOOLBAR -->
+  <div class="toolbar vertical" id="toolbar" role="toolbar" aria-label="Drawing tools">
+    <button class="tb-handle" id="tbHandle" aria-label="Drag toolbar or tap to collapse" title="Drag to move · Tap to collapse/expand">
+      <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+        <circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/>
+        <circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/>
+        <circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>
+      </svg>
+    </button>
+    <div class="tb-body">
+      <button class="tool-btn active" data-tool="pen" aria-label="Pen (P)" title="Pen (P)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="marker" aria-label="Marker (M)" title="Marker (M)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="highlighter" aria-label="Highlighter (H)" title="Highlighter (H)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 01-2.8 0l-5.2-5.2a2 2 0 010-2.8L14 4"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="eraser" aria-label="Eraser (E)" title="Eraser (E) · Tap again for mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="laser" aria-label="Laser pointer (L)" title="Laser pointer (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3m-3.2-6.8l-2.1 2.1M7.3 16.7l-2.1 2.1m0-13.6l2.1 2.1m9.4 9.4l2.1 2.1"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="text" aria-label="Text (T)" title="Text (T)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="shape" id="btnShapeTool" aria-label="Shapes (S)" title="Shapes (S)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="16.5" cy="16.5" r="4.5"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="lasso" aria-label="Lasso select (V)" title="Lasso select / move (V)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"><path d="M7 20c-3.5-1.5-5-5-4-9 1-4.5 5.5-7.5 10.5-6.5S22 9 20.5 13.5C19 18 14 21 9 20"/></svg>
+      </button>
+      <div class="tb-sep"></div>
+      <button class="tool-btn" id="btnColorWidth" aria-label="Color and stroke width" title="Color & width">
+        <span class="color-swatch-btn" id="colorSwatchBtn"></span>
+      </button>
+      <div class="tb-sep"></div>
+      <button class="tool-btn" id="btnUndo" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
+      </button>
+      <button class="tool-btn" id="btnRedo" aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 019-9 9 9 0 016 2.3L21 13"/></svg>
+      </button>
+      <button class="tool-btn" id="btnClearPage" aria-label="Clear page" title="Clear page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- EXIT PRESENTATION BUTTON -->
+  <button class="exit-present" id="btnExitPresent" aria-label="Exit presentation mode">Exit Presentation</button>
+
+  <!-- ZOOM RESET -->
+  <button class="zoom-chip" id="zoomChip" aria-label="Reset zoom" title="Tap to reset zoom & pan">100%</button>
+
+  <!-- OFFLINE NOTICE -->
+  <div class="offline-chip hidden" id="offlineChip">Offline mode</div>
+
+  <!-- SELECTION ACTION BAR -->
+  <div class="sel-bar hidden" id="selBar">
+    <span style="font-size:12px;color:var(--text-muted);padding:0 6px" id="selCount">0 selected</span>
+    <button class="pop-action" id="btnDeleteSel" style="min-height:38px;color:var(--danger)">Delete</button>
+    <button class="pop-action" id="btnClearSel" style="min-height:38px">Done</button>
+  </div>
+
+  <!-- DEBUG OVERLAY -->
+  <div class="debug-badge hidden" id="debugBadge"></div>
+
+  <!-- DROP VEIL -->
+  <div class="drop-veil hidden" id="dropVeil">Drop PDF, PPTX, image, or .board file</div>
+
+  <!-- POPOVERS -->
+  <div class="popover hidden" id="colorPop"></div>
+  <div class="popover hidden" id="shapePop"></div>
+  <div class="popover hidden" id="eraserPop"></div>
+  <div class="popover hidden" id="exportPop"></div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="backdrop hidden" id="settingsBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn" id="btnCloseSettings" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Appearance -->
+        <div class="sec">
+          <div class="sec-title">Appearance</div>
+          <div class="row-grid" id="themeGrid">
+            <button class="theme-card" data-theme-btn="fluent"><strong>Fluent</strong><span>Solid · 12px · soft shadow</span></button>
+            <button class="theme-card" data-theme-btn="glass"><strong>Glass</strong><span>Translucent · blur · depth</span></button>
+            <button class="theme-card" data-theme-btn="minimal"><strong>Minimal</strong><span>Flat paper · hairline</span></button>
+            <button class="theme-card" data-theme-btn="neon"><strong>Neon</strong><span>High-contrast · accent glow</span></button>
+          </div>
+          <div class="row">
+            <span>Color mode</span>
+            <div class="mode-seg" id="settingsModeSeg" role="radiogroup" aria-label="Color mode">
+              <button data-mode-btn="light">Light</button>
+              <button data-mode-btn="dark">Dark</button>
+              <button data-mode-btn="amoled">AMOLED</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Palm Eraser -->
+        <div class="sec">
+          <div class="sec-title">Palm Eraser</div>
+          <div class="row">
+            <span>Enable palm eraser</span>
+            <button class="toggle" id="togPalm" role="switch" aria-checked="true" aria-label="Enable palm eraser"></button>
+          </div>
+          <div class="row">
+            <span>Eraser mode</span>
+            <div class="mode-seg" id="eraserModeSeg">
+              <button data-erase-btn="stroke">Stroke</button>
+              <button data-erase-btn="pixel">Pixel</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <div class="pop-label">
+              <span>Palm threshold</span>
+              <span class="tabular" id="palmThreshVal">34 px</span>
+            </div>
+            <input type="range" id="palmThreshSlider" min="14" max="120" step="1" value="34" />
+            <p class="sec-desc">Measured fingertip baseline: <span class="tabular" id="fingerBaseVal">18 px</span>. Contacts larger than the threshold erase immediately and cancel stray strokes.</p>
+          </div>
+          <div class="row-grid">
+            <button class="pop-action" id="btnCalFinger" style="justify-content:center">Calibrate finger</button>
+            <button class="pop-action" id="btnCalPalm" style="justify-content:center">Calibrate palm</button>
+          </div>
+          <div class="row">
+            <span>Live touch debug overlay</span>
+            <button class="toggle" id="togDebug" role="switch" aria-checked="false" aria-label="Toggle live debug overlay"></button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- App & Offline -->
+        <div class="sec">
+          <div class="sec-title">App & Offline</div>
+          <div class="row-grid">
+            <button class="pop-action" id="btnSaveBoard" style="justify-content:center">Save .board file</button>
+            <button class="pop-action" id="btnOpenBoard" style="justify-content:center">Open .board file</button>
+          </div>
+          <button class="pop-action" id="btnDownloadZip" style="justify-content:center">Download standalone PWA (.zip)</button>
+          <button class="pop-action hidden" id="btnInstallSettings" style="justify-content:center">Add to Home Screen</button>
+          <p class="sec-desc">All drawings and settings autosave locally in IndexedDB. No login, no backend, works offline after first load.</p>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Shortcuts -->
+        <div class="sec">
+          <div class="sec-title">Keyboard Shortcuts</div>
+          <p class="sec-desc">
+            <span class="kbd">P</span> Pen &nbsp; <span class="kbd">M</span> Marker &nbsp; <span class="kbd">H</span> Highlighter &nbsp;
+            <span class="kbd">E</span> Eraser &nbsp; <span class="kbd">T</span> Text &nbsp; <span class="kbd">L</span> Laser &nbsp;
+            <span class="kbd">S</span> Shape &nbsp; <span class="kbd">V</span> Lasso &nbsp; <span class="kbd">Del</span> Delete sel &nbsp;
+            <span class="kbd">Ctrl+Z/Y</span> Undo/Redo &nbsp; <span class="kbd">Ctrl+O/S/E</span> Import/Save/Export &nbsp;
+            <span class="kbd">PgUp/Dn</span> Pages &nbsp; <span class="kbd">F11</span> Fullscreen
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALIBRATION OVERLAY -->
+  <div class="cal-overlay hidden" id="calOverlay">
+    <div class="cal-box" id="calBox">
+      <h3 id="calTitle">Calibrate palm</h3>
+      <p id="calDesc">Rest the side or palm of your hand on this box for a moment.</p>
+      <div class="cal-readout" id="calReadout">Waiting for touch…</div>
+      <div style="display:flex;gap:10px;margin-top:6px">
+        <button class="pop-action" id="calCancel">Cancel</button>
+        <button class="pop-action active" id="calApply" disabled>Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS INSTALL GUIDE -->
+  <div class="backdrop hidden" id="iosBackdrop">
+    <div class="modal" style="max-width:380px">
+      <div class="modal-head">
+        <h2>Install on iPad / iPhone</h2>
+        <button class="icon-btn" id="btnCloseIos" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="sec-desc" style="font-size:14px;color:var(--text)">
+          1. Tap the <strong>Share</strong> button in Safari.<br><br>
+          2. Choose <strong>Add to Home Screen</strong>.<br><br>
+          3. Launch Slateboard from your Home Screen — it works completely offline.
+        </p>
+        <button class="pop-action active" id="btnDoneIos" style="justify-content:center">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN FILE INPUT -->
+  <input type="file" id="fileInput" class="hidden" accept=".pdf,.pptx,.board,.json,image/*" />
+
+  <!-- TOASTS -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+     CONSTANTS & HELPERS
+     ===================================================================== */
+  const DB_NAME = 'slateboard-db';
+  const DB_VER = 1;
+  const STORE = 'kv';
+  const DEFAULT_PAGE_W = 1600;
+  const DEFAULT_PAGE_H = 1000;
+  const PALM_IGNORE_RADIUS = 250;     // px around palm where other touches are ignored
+  const PALM_REST_MS = 300;           // ms after palm lift to ignore nearby new touches
+  const CLUSTER_RADIUS = 150;         // fallback: 3+ contacts within 150px => palm
+  const FINGER_RECLASS_MULT = 1.5;    // hysteresis multiplier for finger -> palm mid-stroke
+  const LASER_LIFE_MS = 1100;
+
+  const PRESET_COLORS = [
+    '#f4f6fb', '#cbd5e1', '#7c93c3', '#60a5fa', '#38bdf8', '#4ade80',
+    '#facc15', '#fb923c', '#f87171', '#f472b6', '#a78bfa', '#111827'
+  ];
+
+  const DEFAULT_SETTINGS = {
+    theme: 'fluent',
+    mode: 'dark',
+    palmEnabled: true,
+    palmThreshold: 34,
+    fingerBaseline: 18,
+    eraserMode: 'stroke', // 'stroke' | 'pixel'
+    debugOverlay: false,
+    sidebarOpen: true,
+    toolbar: { x: 14, y: 74, collapsed: false, orient: 'vertical' }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+  /* =====================================================================
+     INDEXEDDB STORAGE
+     ===================================================================== */
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+      const req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+  async function idbGet(key) {
+    try {
+      const db = await openDB();
+      return await new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const r = tx.objectStore(STORE).get(key);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    } catch { return undefined; }
+  }
+  async function idbSet(key, val) {
+    try {
+      const db = await openDB();
+      await new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(val, key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    } catch {}
+  }
+
+  /* =====================================================================
+     APP STATE
+     ===================================================================== */
+  let settings = structuredClone(DEFAULT_SETTINGS);
+  let doc = {
+    title: 'Untitled Board',
+    currentPageId: null,
+    pages: []
+  };
+
+  let tool = 'pen'; // pen | marker | highlighter | eraser | laser | text | shape | lasso
+  let shapeType = 'rect'; // line | arrow | rect | circle
+  let color = '#f4f6fb';
+  let strokeWidth = 4;
+  let userPickedColor = false;
+
+  // Viewport transform (world coords -> screen CSS coords)
+  let view = { x: 0, y: 0, scale: 1 };
+
+  // Image cache for locked PDF / PPTX / image backgrounds
+  const bgImgCache = new Map(); // pageId -> { src, img }
+
+  // Active pointers & palm state
+  const pointers = new Map(); // pointerId -> state
+  const touchMeta = new Map(); // identifier -> { rx, ry, rot, x, y, ts }
+  let lastPalmDownAt = 0;
+  let lastPalmPos = { x: 0, y: 0 };
+  let activeStroke = null;       // live in-progress stroke / shape / lasso / pixel-erase
+  let activePalmEraser = null;   // { pointerId, x, y, w, h, angle, mode, removedAny, changedStroke }
+  let activePinch = null;        // { p1, p2, lastMid, lastDist }
+  let activeDragSel = null;      // { pointerId, startW, lastW, snapshot }
+  let laserTrail = [];           // [{ x, y, t, color }]
+  let selectedIds = new Set();
+  let lastDebugContacts = [];
+
+  // Dirty flags for rAF compositor
+  let dirtyBg = true;
+  let dirtyStrokes = true;
+  let dirtyLive = true;
+  let rafId = 0;
+  let saveTimer = 0;
+  let thumbTimer = 0;
+
+  // Undo/Redo stacks keyed by pageId
+  const historyMap = new Map(); // pageId -> { undo: [], redo: [] }
+
+  // Calibration state
+  let calState = null; // { kind: 'finger'|'palm', samples: [], best: 0 }
+
+  // PWA install prompt
+  let deferredInstall = null;
+
+  /* =====================================================================
+     DOM REFS
+     ===================================================================== */
+  const appEl = $('app');
+  const stageEl = $('stage');
+  const bgCanvas = $('bgCanvas');
+  const strokeCanvas = $('strokeCanvas');
+  const liveCanvas = $('liveCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const strokeCtx = strokeCanvas.getContext('2d');
+  const liveCtx = liveCanvas.getContext('2d');
+  const sidebarEl = $('sidebar');
+  const pageListEl = $('pageList');
+  const toolbarEl = $('toolbar');
+  const tbHandle = $('tbHandle');
+  const docTitleEl = $('docTitle');
+  const pageMetaEl = $('pageMeta');
+  const pageBgSelect = $('pageBgSelect');
+  const debugBadge = $('debugBadge');
+  const zoomChip = $('zoomChip');
+  const selBar = $('selBar');
+  const selCount = $('selCount');
+  const fileInput = $('fileInput');
+
+  let stageW = 1, stageH = 1, dpr = 1;
+
+  function makePage(opts = {}) {
+    return {
+      id: uid(),
+      width: opts.width || DEFAULT_PAGE_W,
+      height: opts.height || DEFAULT_PAGE_H,
+      bgType: opts.bgType || 'auto', // auto | white | black | grid | dotted | lined
+      bgImage: opts.bgImage || null, // dataURL for locked PDF/PPTX/image
+      items: opts.items || []        // strokes, shapes, text, pixelErase
+    };
+  }
+
+  function currentPage() {
+    let p = doc.pages.find((x) => x.id === doc.currentPageId);
+    if (!p) {
+      p = doc.pages[0];
+      if (!p) { p = makePage(); doc.pages.push(p); }
+      doc.currentPageId = p.id;
+    }
+    return p;
+  }
+
+  function getHistory(pageId) {
+    let h = historyMap.get(pageId);
+    if (!h) { h = { undo: [], redo: [] }; historyMap.set(pageId, h); }
+    return h;
+  }
+
+  function pushUndo(page = currentPage(), preSnapshot = null) {
+    const h = getHistory(page.id);
+    const snap = preSnapshot !== null ? preSnapshot : cloneItems(page.items);
+    h.undo.push(snap);
+    h.redo.length = 0;
+  }
+
+  function cloneItems(items) {
+    return items.map((it) => {
+      if (it.pts) return { ...it, pts: it.pts.map((p) => ({ ...p })) };
+      return { ...it };
+    });
+  }
+
+  function undo() {
+    const page = currentPage();
+    const h = getHistory(page.id);
+    if (!h.undo.length) return;
+    h.redo.push(cloneItems(page.items));
+    page.items = h.undo.pop();
+    selectedIds.clear();
+    updateSelBar();
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(page.id);
+  }
+
+  function redo() {
+    const page = currentPage();
+    const h = getHistory(page.id);
+    if (!h.redo.length) return;
+    h.undo.push(cloneItems(page.items));
+    page.items = h.redo.pop();
+    selectedIds.clear();
+    updateSelBar();
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(page.id);
+  }
+
+  /* =====================================================================
+     TOASTS
+     ===================================================================== */
+  function toast(msg, kind = '') {
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+    $('toastWrap').appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 180ms';
+      setTimeout(() => el.remove(), 200);
+    }, kind === 'err' ? 4200 : 2400);
+  }
+
+  /* =====================================================================
+     THEME & MODE APPLICATION
+     ===================================================================== */
+  function applyTheme() {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', settings.theme);
+    root.setAttribute('data-mode', settings.mode);
+
+    const metaColor = settings.mode === 'amoled' ? '#000000'
+      : settings.mode === 'light' ? '#eef1f6' : '#111622';
+    $('metaThemeColor').setAttribute('content', metaColor);
+
+    // Sync default pen color when user hasn't explicitly chosen a color
+    if (!userPickedColor) {
+      color = settings.mode === 'light' ? '#18202c' : '#f4f6fb';
+      updateColorSwatchUI();
+    }
+
+    document.querySelectorAll('[data-theme-btn]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.themeBtn === settings.theme));
+    document.querySelectorAll('[data-mode-btn]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.modeBtn === settings.mode));
+    document.querySelectorAll('[data-erase-btn]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.eraseBtn === settings.eraserMode));
+
+    $('togPalm').setAttribute('aria-checked', String(settings.palmEnabled));
+    $('togDebug').setAttribute('aria-checked', String(settings.debugOverlay));
+    $('palmThreshSlider').value = String(settings.palmThreshold);
+    $('palmThreshVal').textContent = Math.round(settings.palmThreshold) + ' px';
+    $('fingerBaseVal').textContent = Math.round(settings.fingerBaseline) + ' px';
+    debugBadge.classList.toggle('hidden', !settings.debugOverlay);
+
+    markDirty(true, true, true);
+    renderSidebar();
+  }
+
+  function isPageDark(page) {
+    if (page.bgType === 'black') return true;
+    if (page.bgType === 'white' || page.bgType === 'grid' || page.bgType === 'dotted' || page.bgType === 'lined') {
+      return settings.mode !== 'light' && page.bgType !== 'white';
+    }
+    return settings.mode !== 'light';
+  }
+
+  function resolvePageBgHex(page) {
+    if (page.bgType === 'white') return '#ffffff';
+    if (page.bgType === 'black') return '#000000';
+    if (settings.mode === 'amoled') return '#000000';
+    if (settings.mode === 'light') return '#fafbfd';
+    return getComputedStyle(document.documentElement).getPropertyValue('--canvas-bg').trim() || '#151b26';
+  }
+
+  /* =====================================================================
+     CANVAS SIZING & VIEWPORT
+     ===================================================================== */
+  function resizeCanvases() {
+    const r = stageEl.getBoundingClientRect();
+    stageW = Math.max(1, r.width);
+    stageH = Math.max(1, r.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    [bgCanvas, strokeCanvas, liveCanvas].forEach((c) => {
+      c.width = Math.round(stageW * dpr);
+      c.height = Math.round(stageH * dpr);
+    });
+    markDirty(true, true, true);
+  }
+
+  function fitPageToView(page = currentPage()) {
+    const pad = Math.min(stageW, stageH) < 520 ? 12 : 28;
+    const sx = (stageW - pad * 2) / page.width;
+    const sy = (stageH - pad * 2) / page.height;
+    view.scale = clamp(Math.min(sx, sy), 0.12, 4);
+    view.x = (stageW - page.width * view.scale) * 0.5;
+    view.y = (stageH - page.height * view.scale) * 0.5;
+    updateZoomChip();
+    markDirty(true, true, true);
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - view.x) / view.scale,
+      y: (sy - view.y) / view.scale
+    };
+  }
+  function worldToScreen(wx, wy) {
+    return {
+      x: wx * view.scale + view.x,
+      y: wy * view.scale + view.y
+    };
+  }
+  function updateZoomChip() {
+    zoomChip.textContent = Math.round(view.scale * 100) + '%';
+  }
+
+  function markDirty(bg, strokes, live) {
+    if (bg) dirtyBg = true;
+    if (strokes) dirtyStrokes = true;
+    if (live) dirtyLive = true;
+    scheduleFrame();
+  }
+
+  function scheduleFrame() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(renderFrame);
+  }
+
+  function getCachedBgImg(page) {
+    if (!page.bgImage) return null;
+    const entry = bgImgCache.get(page.id);
+    if (entry && entry.src === page.bgImage) return entry.img.complete ? entry.img : null;
+    const img = new Image();
+    img.onload = () => { markDirty(true, false, false); scheduleThumb(page.id); };
+    img.src = page.bgImage;
+    bgImgCache.set(page.id, { src: page.bgImage, img });
+    return img.complete ? img : null;
+  }
+
+  /* =====================================================================
+     RENDERING PIPELINE (3 Layered Canvases + Quadratic Bezier Smoothing)
+     ===================================================================== */
+  function renderFrame() {
+    rafId = 0;
+    const page = currentPage();
+    if (dirtyBg) { renderBg(page); dirtyBg = false; }
+    if (dirtyStrokes) { renderStrokes(page); dirtyStrokes = false; }
+    const hasLaser = laserTrail.length > 0;
+    if (dirtyLive || hasLaser) {
+      renderLive(page);
+      dirtyLive = false;
+      if (laserTrail.length > 0) scheduleFrame();
+    }
+  }
+
+  function drawPagePattern(ctx, page, w, h) {
+    const type = page.bgType;
+    if (type !== 'grid' && type !== 'dotted' && type !== 'lined') return;
+    const dark = isPageDark(page);
+    const step = 40;
+    ctx.save();
+    if (type === 'grid') {
+      ctx.strokeStyle = dark ? 'rgba(169,184,218,0.11)' : 'rgba(24,32,44,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = step; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+      for (let y = step; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+      ctx.stroke();
+    } else if (type === 'dotted') {
+      ctx.fillStyle = dark ? 'rgba(169,184,218,0.22)' : 'rgba(24,32,44,0.18)';
+      for (let y = step; y < h; y += step) {
+        for (let x = step; x < w; x += step) {
+          ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else if (type === 'lined') {
+      ctx.strokeStyle = dark ? 'rgba(169,184,218,0.14)' : 'rgba(60,92,150,0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let y = 80; y < h; y += 44) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+      ctx.stroke();
+      ctx.strokeStyle = dark ? 'rgba(217,107,107,0.22)' : 'rgba(217,107,107,0.28)';
+      ctx.beginPath(); ctx.moveTo(110, 0); ctx.lineTo(110, h); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderBg(page) {
+    bgCtx.save();
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.clearRect(0, 0, stageW, stageH);
+
+    // Stage void background
+    const voidCol = getComputedStyle(document.documentElement).getPropertyValue('--canvas-void').trim();
+    bgCtx.fillStyle = voidCol || '#0d121a';
+    bgCtx.fillRect(0, 0, stageW, stageH);
+
+    bgCtx.translate(view.x, view.y);
+    bgCtx.scale(view.scale, view.scale);
+
+    // Page frame shadow (disabled in AMOLED)
+    if (settings.mode !== 'amoled') {
+      bgCtx.save();
+      bgCtx.shadowColor = settings.mode === 'light' ? 'rgba(24,32,44,0.14)' : 'rgba(0,0,0,0.45)';
+      bgCtx.shadowBlur = 24;
+      bgCtx.fillStyle = resolvePageBgHex(page);
+      bgCtx.fillRect(0, 0, page.width, page.height);
+      bgCtx.restore();
+    } else {
+      bgCtx.fillStyle = resolvePageBgHex(page);
+      bgCtx.fillRect(0, 0, page.width, page.height);
+    }
+
+    // Locked PDF / PPTX / image bitmap
+    const img = getCachedBgImg(page);
+    if (img) {
+      bgCtx.drawImage(img, 0, 0, page.width, page.height);
+    } else {
+      drawPagePattern(bgCtx, page, page.width, page.height);
+    }
+
+    // Hairline page border
+    bgCtx.strokeStyle = settings.mode === 'amoled' ? '#1a1a1a'
+      : settings.mode === 'light' ? 'rgba(24,32,44,0.12)' : 'rgba(169,184,218,0.16)';
+    bgCtx.lineWidth = Math.max(1 / view.scale, 1);
+    bgCtx.strokeRect(0, 0, page.width, page.height);
+    bgCtx.restore();
+  }
+
+  /* Render a variable-width stroke with quadratic Bezier smoothing */
+  function drawStrokePath(ctx, it, pageDark) {
+    const pts = it.pts;
+    if (!pts || !pts.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (it.kind === 'pixelErase') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = '#000';
+      ctx.fillStyle = '#000';
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.ellipse(pts[0].x, pts[0].y, (pts[0].rx || it.size / 2), (pts[0].ry || it.size / 2), pts[0].rot || 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (p.rx && p.ry) {
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, p.rx, p.ry, p.rot || 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (i > 0) {
+              const prev = pts[i - 1];
+              ctx.lineWidth = Math.max(p.rx, p.ry) * 1.45;
+              ctx.beginPath();
+              ctx.moveTo(prev.x, prev.y);
+              ctx.lineTo(p.x, p.y);
+              ctx.stroke();
+            }
+          } else {
+            ctx.lineWidth = it.size;
+            ctx.beginPath();
+            if (i === 0) { ctx.arc(p.x, p.y, it.size * 0.5, 0, Math.PI * 2); ctx.fill(); }
+            else { ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+          }
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (it.kind === 'highlighter') {
+      ctx.globalAlpha = pageDark ? 0.36 : 0.42;
+      ctx.globalCompositeOperation = pageDark ? 'source-over' : 'multiply';
+      ctx.strokeStyle = it.color;
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = it.size;
+      ctx.beginPath();
+      if (pts.length === 1) {
+        ctx.arc(pts[0].x, pts[0].y, it.size * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = it.color; ctx.fill();
+      } else {
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+          const my = (pts[i].y + pts[i + 1].y) * 0.5;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Pen / Marker: quadratic Bezier segments with speed-simulated variable width
+    ctx.globalAlpha = it.kind === 'marker' ? 0.92 : 1;
+    ctx.strokeStyle = it.color;
+    ctx.fillStyle = it.color;
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, Math.max(0.8, (pts[0].w || it.size) * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pts.length === 2) {
+      ctx.lineWidth = Math.max(1, ((pts[0].w || it.size) + (pts[1].w || it.size)) * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.stroke();
+    } else {
+      let prevX = pts[0].x, prevY = pts[0].y;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const cur = pts[i];
+        const nxt = pts[i + 1];
+        const mx = (cur.x + nxt.x) * 0.5;
+        const my = (cur.y + nxt.y) * 0.5;
+        ctx.lineWidth = Math.max(1, cur.w || it.size);
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.quadraticCurveTo(cur.x, cur.y, mx, my);
+        ctx.stroke();
+        prevX = mx; prevY = my;
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineWidth = Math.max(1, last.w || it.size);
+      ctx.beginPath();
+      ctx.moveTo(prevX, prevY);
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShape(ctx, it) {
+    ctx.save();
+    ctx.strokeStyle = it.color;
+    ctx.lineWidth = it.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const { x1, y1, x2, y2 } = it;
+    ctx.beginPath();
+    if (it.shape === 'line' || it.shape === 'arrow') {
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      if (it.shape === 'arrow') {
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        const head = Math.max(14, it.size * 3.4);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(ang - 0.44), y2 - head * Math.sin(ang - 0.44));
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(ang + 0.44), y2 - head * Math.sin(ang + 0.44));
+        ctx.stroke();
+      }
+    } else if (it.shape === 'rect') {
+      ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    } else if (it.shape === 'circle') {
+      const cx = (x1 + x2) * 0.5, cy = (y1 + y2) * 0.5;
+      const rx = Math.abs(x2 - x1) * 0.5, ry = Math.abs(y2 - y1) * 0.5;
+      ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTextItem(ctx, it) {
+    ctx.save();
+    ctx.fillStyle = it.color;
+    const fsize = it.fontSize || 28;
+    ctx.font = `500 ${fsize}px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif`;
+    ctx.textBaseline = 'top';
+    const lines = String(it.text || '').split('\n');
+    const lh = fsize * 1.28;
+    lines.forEach((line, i) => ctx.fillText(line, it.x, it.y + i * lh));
+    ctx.restore();
+  }
+
+  function drawItem(ctx, it, pageDark) {
+    if (it.kind === 'shape') drawShape(ctx, it);
+    else if (it.kind === 'text') drawTextItem(ctx, it);
+    else drawStrokePath(ctx, it, pageDark);
+  }
+
+  function renderStrokes(page) {
+    strokeCtx.save();
+    strokeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    strokeCtx.clearRect(0, 0, stageW, stageH);
+
+    // Clip to page bounds so drawings stay neatly on the page
+    strokeCtx.translate(view.x, view.y);
+    strokeCtx.scale(view.scale, view.scale);
+    strokeCtx.beginPath();
+    strokeCtx.rect(0, 0, page.width, page.height);
+    strokeCtx.clip();
+
+    const pageDark = isPageDark(page);
+    for (let i = 0; i < page.items.length; i++) {
+      drawItem(strokeCtx, page.items[i], pageDark);
+    }
+    strokeCtx.restore();
+  }
+
+  function renderLive(page) {
+    liveCtx.save();
+    liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    liveCtx.clearRect(0, 0, stageW, stageH);
+
+    const pageDark = isPageDark(page);
+
+    // World-space live drawings
+    liveCtx.save();
+    liveCtx.translate(view.x, view.y);
+    liveCtx.scale(view.scale, view.scale);
+
+    // Selection highlights
+    if (selectedIds.size > 0) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      page.items.forEach((it) => {
+        if (!selectedIds.has(it.id)) return;
+        const b = itemBounds(it);
+        if (!b) return;
+        minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY);
+      });
+      if (isFinite(minX)) {
+        const pad = 10 / view.scale;
+        liveCtx.save();
+        liveCtx.strokeStyle = '#7c93c3';
+        liveCtx.fillStyle = 'rgba(124,147,195,0.10)';
+        liveCtx.lineWidth = 2 / view.scale;
+        liveCtx.setLineDash([7 / view.scale, 5 / view.scale]);
+        liveCtx.fillRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
+        liveCtx.strokeRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
+        liveCtx.restore();
+      }
+    }
+
+    // Active stroke / shape / lasso
+    if (activeStroke) {
+      if (activeStroke.kind === 'lasso') {
+        const pts = activeStroke.pts;
+        if (pts.length > 1) {
+          liveCtx.save();
+          liveCtx.strokeStyle = '#7c93c3';
+          liveCtx.fillStyle = 'rgba(124,147,195,0.12)';
+          liveCtx.lineWidth = 2 / view.scale;
+          liveCtx.setLineDash([6 / view.scale, 4 / view.scale]);
+          liveCtx.beginPath();
+          liveCtx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) liveCtx.lineTo(pts[i].x, pts[i].y);
+          liveCtx.closePath();
+          liveCtx.fill(); liveCtx.stroke();
+          liveCtx.restore();
+        }
+      } else if (activeStroke.kind === 'pixelErase') {
+        // Live preview shows translucent eraser ring along path
+        const last = activeStroke.pts[activeStroke.pts.length - 1];
+        if (last) {
+          liveCtx.save();
+          liveCtx.strokeStyle = '#a9b8da';
+          liveCtx.fillStyle = 'rgba(124,147,195,0.18)';
+          liveCtx.lineWidth = 1.8 / view.scale;
+          liveCtx.beginPath();
+          liveCtx.ellipse(last.x, last.y, last.rx || activeStroke.size / 2, last.ry || activeStroke.size / 2, last.rot || 0, 0, Math.PI * 2);
+          liveCtx.fill(); liveCtx.stroke();
+          liveCtx.restore();
+        }
+      } else {
+        drawItem(liveCtx, activeStroke, pageDark);
+      }
+    }
+
+    // Laser pointer fading trail
+    if (laserTrail.length > 0) {
+      const now = performance.now();
+      laserTrail = laserTrail.filter((p) => now - p.t < LASER_LIFE_MS);
+      if (laserTrail.length > 1) {
+        liveCtx.save();
+        liveCtx.lineCap = 'round';
+        for (let i = 1; i < laserTrail.length; i++) {
+          const a = laserTrail[i - 1], b = laserTrail[i];
+          const life = 1 - (now - b.t) / LASER_LIFE_MS;
+          if (life <= 0) continue;
+          liveCtx.strokeStyle = `rgba(255, 76, 97, ${life * 0.85})`;
+          liveCtx.lineWidth = (3 + life * 6) / view.scale;
+          liveCtx.beginPath();
+          liveCtx.moveTo(a.x, a.y); liveCtx.lineTo(b.x, b.y);
+          liveCtx.stroke();
+        }
+        const tip = laserTrail[laserTrail.length - 1];
+        const tl = 1 - (now - tip.t) / LASER_LIFE_MS;
+        if (tl > 0) {
+          liveCtx.fillStyle = `rgba(255, 160, 170, ${tl})`;
+          liveCtx.beginPath();
+          liveCtx.arc(tip.x, tip.y, 7 / view.scale, 0, Math.PI * 2);
+          liveCtx.fill();
+        }
+        liveCtx.restore();
+      }
+    }
+    liveCtx.restore();
+
+    // Screen-space Palm Eraser Ellipse Outline (follows hand with zero lag)
+    if (activePalmEraser) {
+      const e = activePalmEraser;
+      liveCtx.save();
+      liveCtx.translate(e.x, e.y);
+      liveCtx.rotate(e.angle || 0);
+      liveCtx.fillStyle = 'rgba(124, 147, 195, 0.20)';
+      liveCtx.strokeStyle = '#a9b8da';
+      liveCtx.lineWidth = 2;
+      liveCtx.setLineDash([6, 4]);
+      liveCtx.beginPath();
+      liveCtx.ellipse(0, 0, e.rx, e.ry, 0, 0, Math.PI * 2);
+      liveCtx.fill();
+      liveCtx.stroke();
+      liveCtx.restore();
+    }
+
+    // Screen-space live debug overlay for touch contact sizes
+    if (settings.debugOverlay) {
+      for (const c of lastDebugContacts) {
+        liveCtx.save();
+        liveCtx.translate(c.x, c.y);
+        liveCtx.rotate(c.angle || 0);
+        const isPalm = c.role === 'palm' || c.role === 'cluster-palm';
+        liveCtx.strokeStyle = isPalm ? '#a9b8da' : c.role === 'ignored' ? '#d96b6b' : '#6bbf96';
+        liveCtx.fillStyle = isPalm ? 'rgba(124,147,195,0.18)' : 'rgba(107,191,150,0.10)';
+        liveCtx.lineWidth = isPalm ? 2.2 : 1.5;
+        liveCtx.beginPath();
+        liveCtx.ellipse(0, 0, Math.max(8, c.w / 2), Math.max(8, c.h / 2), 0, 0, Math.PI * 2);
+        liveCtx.fill(); liveCtx.stroke();
+        liveCtx.restore();
+
+        liveCtx.save();
+        liveCtx.font = '11px ui-monospace, monospace';
+        liveCtx.fillStyle = '#f0f4fa';
+        liveCtx.fillText(`${Math.round(c.w)}×${Math.round(c.h)} ${c.role}`, c.x + 12, c.y - 12);
+        liveCtx.restore();
+      }
+      const lines = [`thr=${Math.round(settings.palmThreshold)}px  finger=${Math.round(settings.fingerBaseline)}px  active=${pointers.size}`];
+      lastDebugContacts.forEach((c) => {
+        lines.push(`#${c.id} ${c.w.toFixed(1)}×${c.h.toFixed(1)} (${Math.round((c.angle || 0) * 57.3)}°) [${c.role}]`);
+      });
+      debugBadge.textContent = lines.join('\n');
+    }
+
+    liveCtx.restore();
+  }
+
+  /* =====================================================================
+     GEOMETRY & HIT TESTING (Stroke Erase, Lasso, Selection)
+     ===================================================================== */
+  function itemBounds(it) {
+    if (it.kind === 'pixelErase') return null;
+    if (it.kind === 'shape') {
+      return {
+        minX: Math.min(it.x1, it.x2) - it.size,
+        minY: Math.min(it.y1, it.y2) - it.size,
+        maxX: Math.max(it.x1, it.x2) + it.size,
+        maxY: Math.max(it.y1, it.y2) + it.size
+      };
+    }
+    if (it.kind === 'text') {
+      const fsize = it.fontSize || 28;
+      const lines = String(it.text || '').split('\n');
+      const maxLen = Math.max(1, ...lines.map((l) => l.length));
+      return {
+        minX: it.x, minY: it.y,
+        maxX: it.x + maxLen * fsize * 0.58,
+        maxY: it.y + lines.length * fsize * 1.28
+      };
+    }
+    if (!it.pts || !it.pts.length) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const pad = (it.size || 4) * 0.6;
+    for (const p of it.pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+  }
+
+  function pointInRotatedEllipse(px, py, cx, cy, rx, ry, rot) {
+    const dx = px - cx, dy = py - cy;
+    const cos = Math.cos(-rot), sin = Math.sin(-rot);
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    const erx = Math.max(1, rx), ery = Math.max(1, ry);
+    return (lx * lx) / (erx * erx) + (ly * ly) / (ery * ery) <= 1.05;
+  }
+
+  function segIntersectsEllipse(x1, y1, x2, y2, cx, cy, rx, ry, rot) {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.ceil(len / Math.max(4, Math.min(rx, ry) * 0.45)));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (pointInRotatedEllipse(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, cx, cy, rx, ry, rot)) return true;
+    }
+    return false;
+  }
+
+  function itemHitsEllipse(it, cx, cy, rx, ry, rot) {
+    if (it.kind === 'pixelErase') return false;
+    const pad = (it.size || 4) * 0.5;
+    const erx = rx + pad, ery = ry + pad;
+    if (it.kind === 'text') {
+      const b = itemBounds(it);
+      if (!b) return false;
+      const sx = Math.max(b.minX, Math.min(cx, b.maxX));
+      const sy = Math.max(b.minY, Math.min(cy, b.maxY));
+      return pointInRotatedEllipse(sx, sy, cx, cy, erx, ery, rot);
+    }
+    if (it.kind === 'shape') {
+      const { x1, y1, x2, y2 } = it;
+      if (it.shape === 'line' || it.shape === 'arrow') {
+        return segIntersectsEllipse(x1, y1, x2, y2, cx, cy, erx, ery, rot);
+      }
+      if (it.shape === 'rect') {
+        const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
+        return segIntersectsEllipse(l, t, r, t, cx, cy, erx, ery, rot) ||
+               segIntersectsEllipse(r, t, r, b, cx, cy, erx, ery, rot) ||
+               segIntersectsEllipse(r, b, l, b, cx, cy, erx, ery, rot) ||
+               segIntersectsEllipse(l, b, l, t, cx, cy, erx, ery, rot);
+      }
+      // circle/ellipse outline sampling
+      const ecx = (x1 + x2) * 0.5, ecy = (y1 + y2) * 0.5;
+      const crx = Math.abs(x2 - x1) * 0.5, cry = Math.abs(y2 - y1) * 0.5;
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        if (pointInRotatedEllipse(ecx + Math.cos(a) * crx, ecy + Math.sin(a) * cry, cx, cy, erx, ery, rot)) return true;
+      }
+      return false;
+    }
+    const pts = it.pts;
+    if (!pts || !pts.length) return false;
+    if (pts.length === 1) return pointInRotatedEllipse(pts[0].x, pts[0].y, cx, cy, erx, ery, rot);
+    for (let i = 1; i < pts.length; i++) {
+      if (segIntersectsEllipse(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, cx, cy, erx, ery, rot)) return true;
+    }
+    return false;
+  }
+
+  function pointInPolygon(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x, yi = poly[i].y;
+      const xj = poly[j].x, yj = poly[j].y;
+      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  /* =====================================================================
+     TOUCH CONTACT MEASUREMENT + PALM DETECTION ENGINE (PRIORITY #1)
+     ===================================================================== */
+  // Lightweight passive touch listener to harvest radiusX/radiusY & rotationAngle on mobile/tablet browsers
+  stageEl.addEventListener('touchstart', captureTouchMeta, { passive: true });
+  stageEl.addEventListener('touchmove', captureTouchMeta, { passive: true });
+  stageEl.addEventListener('touchend', pruneTouchMeta, { passive: true });
+  stageEl.addEventListener('touchcancel', pruneTouchMeta, { passive: true });
+
+  function captureTouchMeta(ev) {
+    const rect = stageEl.getBoundingClientRect();
+    const now = performance.now();
+    for (let i = 0; i < ev.changedTouches.length; i++) {
+      const t = ev.changedTouches[i];
+      touchMeta.set(t.identifier, {
+        x: t.clientX - rect.left,
+        y: t.clientY - rect.top,
+        rx: t.radiusX || 0,
+        ry: t.radiusY || 0,
+        rot: ((t.rotationAngle || 0) * Math.PI) / 180,
+        ts: now
+      });
+    }
+  }
+  function pruneTouchMeta(ev) {
+    for (let i = 0; i < ev.changedTouches.length; i++) {
+      touchMeta.delete(ev.changedTouches[i].identifier);
+    }
+  }
+
+  function readContact(e) {
+    const rect = stageEl.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    let w = typeof e.width === 'number' ? e.width : 0;
+    let h = typeof e.height === 'number' ? e.height : 0;
+    let angle = typeof e.twist === 'number' && e.twist ? (e.twist * Math.PI) / 180 : 0;
+
+    // Cross-reference TouchEvent radiusX/radiusY & rotationAngle when available
+    if (e.pointerType === 'touch' && touchMeta.size > 0) {
+      let best = null, bestD = 32;
+      for (const m of touchMeta.values()) {
+        const d = Math.hypot(m.x - sx, m.y - sy);
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      if (best) {
+        if (best.rx > 0) w = Math.max(w, best.rx * 2);
+        if (best.ry > 0) h = Math.max(h, best.ry * 2);
+        if (!angle && best.rot) angle = best.rot;
+      }
+    }
+    return { x: sx, y: sy, w, h, angle, maxDim: Math.max(w, h) };
+  }
+
+  function effectivePalmThreshold() {
+    return Math.max(settings.palmThreshold, settings.fingerBaseline + 6, 16);
+  }
+
+  function isWithinActivePalm(x, y, excludeId) {
+    for (const [id, st] of pointers) {
+      if (id === excludeId) continue;
+      if ((st.role === 'palm' || st.role === 'cluster-palm') && dist(x, y, st.x, st.y) <= PALM_IGNORE_RADIUS) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function detectFallbackCluster() {
+    // Only if browser reports no meaningful contact size (width/height <= 1)
+    const noSize = [];
+    for (const [id, st] of pointers) {
+      if (st.pointerType === 'touch' && st.w <= 1.2 && st.h <= 1.2) noSize.push([id, st]);
+    }
+    if (noSize.length < 3) return null;
+    for (let i = 0; i < noSize.length; i++) {
+      const anchor = noSize[i][1];
+      const cluster = noSize.filter(([, s]) => dist(anchor.x, anchor.y, s.x, s.y) <= CLUSTER_RADIUS);
+      if (cluster.length >= 3) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        cluster.forEach(([, s]) => {
+          minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x);
+          minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
+        });
+        return {
+          ids: cluster.map(([id]) => id),
+          x: (minX + maxX) * 0.5,
+          y: (minY + maxY) * 0.5,
+          rx: Math.max(36, (maxX - minX) * 0.5 + 24),
+          ry: Math.max(36, (maxY - minY) * 0.5 + 24),
+          angle: 0
+        };
+      }
+    }
+    return null;
+  }
+
+  function cancelActiveStrokeCleanly() {
+    if (activeStroke) {
+      // Remove any in-progress stroke completely — zero stray dots or marks
+      if (activeStroke.kind === 'pixelErase' && activeStroke.addedToPage) {
+        const page = currentPage();
+        page.items = page.items.filter((it) => it.id !== activeStroke.id);
+        markDirty(false, true, true);
+      }
+      activeStroke = null;
+      markDirty(false, false, true);
+    }
+    if (activeDragSel) {
+      activeDragSel = null;
+    }
+  }
+
+  function syncDebugContacts() {
+    if (!settings.debugOverlay) return;
+    lastDebugContacts = Array.from(pointers.entries()).map(([id, st]) => ({
+      id, x: st.x, y: st.y, w: st.w, h: st.h, angle: st.angle, role: st.role
+    }));
+    markDirty(false, false, true);
+  }
+
+  /* =====================================================================
+     PALM ERASER EXECUTION
+     ===================================================================== */
+  function startPalmEraser(pointerId, cx, cy, rx, ry, angle) {
+    // Instant palm priority: wipe out any in-progress stroke & cancel pinch
+    cancelActiveStrokeCleanly();
+    activePinch = null;
+    lastPalmDownAt = performance.now();
+    lastPalmPos = { x: cx, y: cy };
+
+    const safeRx = clamp(rx || 42, 22, 160);
+    const safeRy = clamp(ry || 42, 22, 160);
+
+    if (!activePalmEraser || activePalmEraser.pointerId !== pointerId) {
+      const page = currentPage();
+      activePalmEraser = {
+        pointerId,
+        x: cx, y: cy,
+        rx: safeRx, ry: safeRy,
+        angle: angle || 0,
+        mode: settings.eraserMode,
+        preSnapshot: cloneItems(page.items),
+        mutated: false,
+        pixelItem: null
+      };
+    } else {
+      activePalmEraser.x = cx;
+      activePalmEraser.y = cy;
+      activePalmEraser.rx = safeRx;
+      activePalmEraser.ry = safeRy;
+      activePalmEraser.angle = angle || 0;
+    }
+    applyPalmEraseAt(cx, cy, safeRx, safeRy, angle || 0);
+  }
+
+  function applyPalmEraseAt(sx, sy, srx, sry, angle) {
+    if (!activePalmEraser) return;
+    const page = currentPage();
+    const wp = screenToWorld(sx, sy);
+    const wrx = srx / view.scale;
+    const wry = sry / view.scale;
+
+    if (activePalmEraser.mode === 'pixel') {
+      if (!activePalmEraser.pixelItem) {
+        activePalmEraser.pixelItem = {
+          id: uid(),
+          kind: 'pixelErase',
+          size: Math.max(wrx, wry) * 2,
+          pts: [{ x: wp.x, y: wp.y, rx: wrx, ry: wry, rot: angle }]
+        };
+        page.items.push(activePalmEraser.pixelItem);
+        activePalmEraser.mutated = true;
+      } else {
+        activePalmEraser.pixelItem.pts.push({ x: wp.x, y: wp.y, rx: wrx, ry: wry, rot: angle });
+      }
+      markDirty(false, true, true);
+    } else {
+      // Stroke mode: erase any item intersected by the rotated contact ellipse
+      const before = page.items.length;
+      page.items = page.items.filter((it) => !itemHitsEllipse(it, wp.x, wp.y, wrx, wry, angle));
+      if (page.items.length !== before) {
+        activePalmEraser.mutated = true;
+        markDirty(false, true, true);
+      } else {
+        markDirty(false, false, true);
+      }
+    }
+  }
+
+  function endPalmEraser() {
+    if (!activePalmEraser) return;
+    lastPalmDownAt = performance.now();
+    lastPalmPos = { x: activePalmEraser.x, y: activePalmEraser.y };
+    if (activePalmEraser.mutated) {
+      pushUndo(currentPage(), activePalmEraser.preSnapshot);
+      scheduleSave();
+      scheduleThumb(currentPage().id);
+    }
+    activePalmEraser = null;
+    markDirty(false, true, true);
+  }
+
+  /* =====================================================================
+     STROKE CREATION WITH SPEED-SIMULATED WIDTH
+     ===================================================================== */
+  function speedToWidth(base, speedPxPerMs, prevW) {
+    // Slower drawing => slightly thicker ink, faster => crisp tapered stroke
+    const factor = clamp(1.38 - speedPxPerMs * 0.42, 0.56, 1.38);
+    const target = Math.max(1, base * factor);
+    return prevW * 0.65 + target * 0.35;
+  }
+
+  function beginToolStroke(wp, e) {
+    const page = currentPage();
+    if (tool === 'text') {
+      openTextEditor(wp.x, wp.y);
+      return;
+    }
+    if (tool === 'laser') {
+      laserTrail.push({ x: wp.x, y: wp.y, t: performance.now() });
+      markDirty(false, false, true);
+      return;
+    }
+    if (tool === 'lasso') {
+      // If tapping inside existing selection, start dragging it
+      if (selectedIds.size > 0) {
+        let hitSel = false;
+        for (const it of page.items) {
+          if (!selectedIds.has(it.id)) continue;
+          const b = itemBounds(it);
+          if (b && wp.x >= b.minX - 14 && wp.x <= b.maxX + 14 && wp.y >= b.minY - 14 && wp.y <= b.maxY + 14) {
+            hitSel = true; break;
+          }
+        }
+        if (hitSel) {
+          activeDragSel = { pointerId: e.pointerId, lastW: wp, preSnapshot: cloneItems(page.items), moved: false };
+          return;
+        }
+      }
+      selectedIds.clear();
+      updateSelBar();
+      activeStroke = { kind: 'lasso', pts: [wp] };
+      markDirty(false, false, true);
+      return;
+    }
+    if (tool === 'shape') {
+      activeStroke = {
+        id: uid(), kind: 'shape', shape: shapeType,
+        color, size: strokeWidth,
+        x1: wp.x, y1: wp.y, x2: wp.x, y2: wp.y
+      };
+      markDirty(false, false, true);
+      return;
+    }
+    if (tool === 'eraser') {
+      const sz = Math.max(18, strokeWidth * 4);
+      activeStroke = {
+        id: uid(),
+        kind: settings.eraserMode === 'pixel' ? 'pixelErase' : 'strokeErase',
+        size: sz,
+        preSnapshot: cloneItems(page.items),
+        mutated: false,
+        addedToPage: false,
+        pts: [{ x: wp.x, y: wp.y, rx: sz * 0.5, ry: sz * 0.5, rot: 0 }]
+      };
+      if (activeStroke.kind === 'pixelErase') {
+        page.items.push(activeStroke);
+        activeStroke.addedToPage = true;
+        activeStroke.mutated = true;
+        markDirty(false, true, true);
+      } else {
+        const before = page.items.length;
+        page.items = page.items.filter((it) => !itemHitsEllipse(it, wp.x, wp.y, sz * 0.5, sz * 0.5, 0));
+        if (page.items.length !== before) activeStroke.mutated = true;
+        markDirty(false, true, true);
+      }
+      return;
+    }
+
+    // Pen / Marker / Highlighter
+    const base = tool === 'highlighter' ? Math.max(14, strokeWidth * 3.8)
+      : tool === 'marker' ? Math.max(6, strokeWidth * 1.9) : strokeWidth;
+    activeStroke = {
+      id: uid(),
+      kind: tool,
+      color,
+      size: base,
+      pts: [{ x: wp.x, y: wp.y, w: base, t: performance.now() }]
+    };
+    markDirty(false, false, true);
+  }
+
+  function appendStrokeSamples(samples) {
+    if (!activeStroke) return;
+    const page = currentPage();
+    const now = performance.now();
+
+    if (activeStroke.kind === 'shape') {
+      const last = samples[samples.length - 1];
+      activeStroke.x2 = last.x; activeStroke.y2 = last.y;
+      markDirty(false, false, true);
+      return;
+    }
+    if (activeStroke.kind === 'lasso') {
+      for (const wp of samples) {
+        const prev = activeStroke.pts[activeStroke.pts.length - 1];
+        if (!prev || dist(prev.x, prev.y, wp.x, wp.y) >= 4 / view.scale) {
+          activeStroke.pts.push(wp);
+        }
+      }
+      markDirty(false, false, true);
+      return;
+    }
+    if (activeStroke.kind === 'strokeErase') {
+      const r = activeStroke.size * 0.5;
+      let removed = false;
+      for (const wp of samples) {
+        const before = page.items.length;
+        page.items = page.items.filter((it) => !itemHitsEllipse(it, wp.x, wp.y, r, r, 0));
+        if (page.items.length !== before) removed = true;
+        activeStroke.pts = [{ x: wp.x, y: wp.y, rx: r, ry: r, rot: 0 }];
+      }
+      if (removed) { activeStroke.mutated = true; markDirty(false, true, true); }
+      else markDirty(false, false, true);
+      return;
+    }
+    if (activeStroke.kind === 'pixelErase') {
+      const r = activeStroke.size * 0.5;
+      for (const wp of samples) {
+        activeStroke.pts.push({ x: wp.x, y: wp.y, rx: r, ry: r, rot: 0 });
+      }
+      markDirty(false, true, true);
+      return;
+    }
+    // Pen / Marker / Highlighter
+    for (const wp of samples) {
+      const prev = activeStroke.pts[activeStroke.pts.length - 1];
+      const d = dist(prev.x, prev.y, wp.x, wp.y);
+      if (d < 1.2 / view.scale) continue;
+      const dt = Math.max(1, now - (prev.t || now));
+      const w = activeStroke.kind === 'highlighter'
+        ? activeStroke.size
+        : speedToWidth(activeStroke.size, d / dt, prev.w || activeStroke.size);
+      activeStroke.pts.push({ x: wp.x, y: wp.y, w, t: now });
+    }
+    markDirty(false, false, true);
+  }
+
+  function commitActiveStroke() {
+    if (!activeStroke) return;
+    const page = currentPage();
+    const s = activeStroke;
+    activeStroke = null;
+
+    if (s.kind === 'lasso') {
+      selectedIds.clear();
+      if (s.pts.length >= 3) {
+        for (const it of page.items) {
+          if (it.kind === 'pixelErase') continue;
+          const b = itemBounds(it);
+          if (!b) continue;
+          const cx = (b.minX + b.maxX) * 0.5, cy = (b.minY + b.maxY) * 0.5;
+          if (pointInPolygon(cx, cy, s.pts) ||
+              (it.pts && it.pts.some((p, idx) => idx % 4 === 0 && pointInPolygon(p.x, p.y, s.pts)))) {
+            selectedIds.add(it.id);
+          }
+        }
+      }
+      updateSelBar();
+      markDirty(false, false, true);
+      return;
+    }
+    if (s.kind === 'strokeErase' || s.kind === 'pixelErase') {
+      if (s.mutated) {
+        pushUndo(page, s.preSnapshot);
+        scheduleSave();
+        scheduleThumb(page.id);
+      }
+      markDirty(false, true, true);
+      return;
+    }
+    if (s.kind === 'shape') {
+      if (dist(s.x1, s.y1, s.x2, s.y2) < 4) { markDirty(false, false, true); return; }
+    }
+    pushUndo(page);
+    page.items.push(s);
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(page.id);
+  }
+
+  /* =====================================================================
+     POINTER EVENTS HANDLER (1-finger draw, 2-finger pan/zoom, Palm priority)
+     ===================================================================== */
+  liveCanvas.addEventListener('pointerdown', (e) => {
+    if (calState) return;
+    closePopovers();
+    if (e.button === 2) return; // context menu ignored
+
+    const c = readContact(e);
+    const now = performance.now();
+    const thr = effectivePalmThreshold();
+
+    // 1. Check resting-hand protection (finger down within 250px of palm in last 300ms)
+    const isLarge = settings.palmEnabled && e.pointerType === 'touch' && c.maxDim > thr;
+    if (!isLarge && e.pointerType === 'touch' && settings.palmEnabled) {
+      if (isWithinActivePalm(c.x, c.y, e.pointerId) ||
+          (now - lastPalmDownAt < PALM_REST_MS && dist(c.x, c.y, lastPalmPos.x, lastPalmPos.y) <= PALM_IGNORE_RADIUS)) {
+        pointers.set(e.pointerId, { ...c, pointerType: e.pointerType, role: 'ignored' });
+        syncDebugContacts();
+        return;
+      }
+    }
+
+    try { liveCanvas.setPointerCapture(e.pointerId); } catch {}
+
+    // 2. Palm detection by contact size
+    if (isLarge) {
+      pointers.set(e.pointerId, { ...c, pointerType: e.pointerType, role: 'palm' });
+      // Ignore any other touches within 250px
+      for (const [id, st] of pointers) {
+        if (id !== e.pointerId && st.role !== 'palm' && dist(c.x, c.y, st.x, st.y) <= PALM_IGNORE_RADIUS) {
+          st.role = 'ignored';
+        }
+      }
+      startPalmEraser(e.pointerId, c.x, c.y, c.w * 0.5, c.h * 0.5, c.angle);
+      syncDebugContacts();
+      return;
+    }
+
+    // Store as finger / mouse / pen
+    pointers.set(e.pointerId, { ...c, pointerType: e.pointerType, role: 'finger' });
+
+    // 3. Fallback cluster palm detection (3+ touches within 150px when contact size unavailable)
+    if (settings.palmEnabled) {
+      const cluster = detectFallbackCluster();
+      if (cluster) {
+        cluster.ids.forEach((id) => {
+          const st = pointers.get(id);
+          if (st) st.role = 'cluster-palm';
+        });
+        startPalmEraser(cluster.ids[0], cluster.x, cluster.y, cluster.rx, cluster.ry, 0);
+        syncDebugContacts();
+        return;
+      }
+    }
+
+    // Ignore extra touches if a palm is currently down
+    if (activePalmEraser) {
+      pointers.get(e.pointerId).role = 'ignored';
+      syncDebugContacts();
+      return;
+    }
+
+    const activeFingers = [...pointers.entries()].filter(([, st]) => st.role === 'finger');
+
+    // 4. Two fingers => cancel any in-progress stroke cleanly & switch to pan/pinch-zoom
+    if (activeFingers.length >= 2) {
+      cancelActiveStrokeCleanly();
+      const [[id1, p1], [id2, p2]] = activeFingers;
+      activePinch = {
+        id1, id2,
+        lastMid: { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 },
+        lastDist: Math.max(10, dist(p1.x, p1.y, p2.x, p2.y))
+      };
+      syncDebugContacts();
+      return;
+    }
+
+    // 5. Middle mouse drag = pan
+    if (e.button === 1) {
+      activePinch = { panId: e.pointerId, lastMid: { x: c.x, y: c.y }, lastDist: 100 };
+      return;
+    }
+
+    // 6. Single finger => draw with selected tool
+    beginToolStroke(screenToWorld(c.x, c.y), e);
+    syncDebugContacts();
+  });
+
+  liveCanvas.addEventListener('pointermove', (e) => {
+    const st = pointers.get(e.pointerId);
+    if (!st) return;
+
+    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+    const thr = effectivePalmThreshold();
+
+    // Update position/size from latest event
+    const latest = readContact(events[events.length - 1] || e);
+    st.x = latest.x; st.y = latest.y; st.w = latest.w; st.h = latest.h; st.angle = latest.angle; st.maxDim = latest.maxDim;
+
+    // Hysteresis: finger only upgrades to palm mid-stroke if it grows past 1.5x threshold
+    if (settings.palmEnabled && st.role === 'finger' && st.pointerType === 'touch' && st.maxDim > thr * FINGER_RECLASS_MULT) {
+      st.role = 'palm';
+      startPalmEraser(e.pointerId, st.x, st.y, st.w * 0.5, st.h * 0.5, st.angle);
+      syncDebugContacts();
+      return;
+    }
+
+    // Active palm: erase smoothly across coalesced events; keep classed as palm until lifted (hysteresis)
+    if (st.role === 'palm') {
+      if (!activePalmEraser) {
+        startPalmEraser(e.pointerId, st.x, st.y, st.w * 0.5, st.h * 0.5, st.angle);
+      }
+      lastPalmDownAt = performance.now();
+      lastPalmPos = { x: st.x, y: st.y };
+      for (const ce of events) {
+        const cc = readContact(ce);
+        const rx = clamp((cc.w || st.w) * 0.5, 22, 160);
+        const ry = clamp((cc.h || st.h) * 0.5, 22, 160);
+        activePalmEraser.x = cc.x;
+        activePalmEraser.y = cc.y;
+        activePalmEraser.rx = rx;
+        activePalmEraser.ry = ry;
+        activePalmEraser.angle = cc.angle || st.angle;
+        applyPalmEraseAt(cc.x, cc.y, rx, ry, cc.angle || st.angle);
+      }
+      syncDebugContacts();
+      return;
+    }
+
+    // Fallback cluster palm moving
+    if (st.role === 'cluster-palm') {
+      const cluster = detectFallbackCluster();
+      if (cluster && activePalmEraser) {
+        lastPalmDownAt = performance.now();
+        lastPalmPos = { x: cluster.x, y: cluster.y };
+        activePalmEraser.x = cluster.x;
+        activePalmEraser.y = cluster.y;
+        activePalmEraser.rx = cluster.rx;
+        activePalmEraser.ry = cluster.ry;
+        applyPalmEraseAt(cluster.x, cluster.y, cluster.rx, cluster.ry, 0);
+      }
+      syncDebugContacts();
+      return;
+    }
+
+    if (st.role === 'ignored') {
+      syncDebugContacts();
+      return;
+    }
+
+    // Two-finger pan & pinch zoom
+    if (activePinch) {
+      if (activePinch.panId === e.pointerId) {
+        view.x += latest.x - activePinch.lastMid.x;
+        view.y += latest.y - activePinch.lastMid.y;
+        activePinch.lastMid = { x: latest.x, y: latest.y };
+        markDirty(true, true, true);
+        return;
+      }
+      const p1 = pointers.get(activePinch.id1);
+      const p2 = pointers.get(activePinch.id2);
+      if (p1 && p2) {
+        const mid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+        const d = Math.max(10, dist(p1.x, p1.y, p2.x, p2.y));
+        const ratio = d / activePinch.lastDist;
+        const newScale = clamp(view.scale * ratio, 0.12, 6);
+        const effRatio = newScale / view.scale;
+
+        // Zoom anchored at pinch midpoint + pan by midpoint delta
+        view.x = mid.x - (activePinch.lastMid.x - view.x) * effRatio;
+        view.y = mid.y - (activePinch.lastMid.y - view.y) * effRatio;
+        view.scale = newScale;
+
+        activePinch.lastMid = mid;
+        activePinch.lastDist = d;
+        updateZoomChip();
+        markDirty(true, true, true);
+      }
+      syncDebugContacts();
+      return;
+    }
+
+    // Dragging selected items
+    if (activeDragSel && activeDragSel.pointerId === e.pointerId) {
+      const wp = screenToWorld(latest.x, latest.y);
+      const dx = wp.x - activeDragSel.lastW.x;
+      const dy = wp.y - activeDragSel.lastW.y;
+      if (Math.abs(dx) + Math.abs(dy) > 0.2) {
+        activeDragSel.moved = true;
+        moveSelectedItems(dx, dy);
+        activeDragSel.lastW = wp;
+        markDirty(false, true, true);
+      }
+      return;
+    }
+
+    // Laser pointer trail
+    if (tool === 'laser' && pointers.size === 1) {
+      const now = performance.now();
+      for (const ce of events) {
+        const cc = readContact(ce);
+        laserTrail.push({ ...screenToWorld(cc.x, cc.y), t: now });
+      }
+      markDirty(false, false, true);
+      return;
+    }
+
+    // Normal drawing with coalesced events
+    if (activeStroke && pointers.size === 1) {
+      const samples = events.map((ce) => {
+        const cc = readContact(ce);
+        return screenToWorld(cc.x, cc.y);
+      });
+      appendStrokeSamples(samples);
+    }
+    syncDebugContacts();
+  });
+
+  function onPointerFinish(e) {
+    const st = pointers.get(e.pointerId);
+    pointers.delete(e.pointerId);
+    if (!st) return;
+
+    if (st.role === 'palm') {
+      const otherPalm = [...pointers.values()].some((p) => p.role === 'palm');
+      if (!otherPalm) endPalmEraser();
+      syncDebugContacts();
+      return;
+    }
+
+    if (st.role === 'cluster-palm') {
+      const left = [...pointers.values()].filter((p) => p.role === 'cluster-palm').length;
+      if (left < 2) endPalmEraser();
+      syncDebugContacts();
+      return;
+    }
+
+    if (activeDragSel && activeDragSel.pointerId === e.pointerId) {
+      if (activeDragSel.moved) {
+        pushUndo(currentPage(), activeDragSel.preSnapshot);
+        scheduleSave();
+        scheduleThumb(currentPage().id);
+      }
+      activeDragSel = null;
+      syncDebugContacts();
+      return;
+    }
+
+    if (activePinch) {
+      const remainingFingers = [...pointers.values()].filter((p) => p.role === 'finger');
+      if (remainingFingers.length < 2) activePinch = null;
+      syncDebugContacts();
+      return;
+    }
+
+    if (activeStroke && e.type === 'pointerup') {
+      commitActiveStroke();
+    } else if (activeStroke && e.type === 'pointercancel') {
+      cancelActiveStrokeCleanly();
+    }
+    syncDebugContacts();
+  }
+
+  liveCanvas.addEventListener('pointerup', onPointerFinish);
+  liveCanvas.addEventListener('pointercancel', onPointerFinish);
+
+  // Desktop / trackpad wheel zoom
+  liveCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = stageEl.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > 0) {
+      const factor = Math.exp(-e.deltaY * 0.0014);
+      const ns = clamp(view.scale * factor, 0.12, 6);
+      const ratio = ns / view.scale;
+      view.x = sx - (sx - view.x) * ratio;
+      view.y = sy - (sy - view.y) * ratio;
+      view.scale = ns;
+      updateZoomChip();
+      markDirty(true, true, true);
+    }
+  }, { passive: false });
+
+  function moveSelectedItems(dx, dy) {
+    const page = currentPage();
+    for (const it of page.items) {
+      if (!selectedIds.has(it.id)) continue;
+      if (it.kind === 'shape') { it.x1 += dx; it.y1 += dy; it.x2 += dx; it.y2 += dy; }
+      else if (it.kind === 'text') { it.x += dx; it.y += dy; }
+      else if (it.pts) { it.pts.forEach((p) => { p.x += dx; p.y += dy; }); }
+    }
+  }
+
+  function deleteSelected() {
+    if (!selectedIds.size) return;
+    const page = currentPage();
+    pushUndo(page);
+    page.items = page.items.filter((it) => !selectedIds.has(it.id));
+    selectedIds.clear();
+    updateSelBar();
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(page.id);
+  }
+
+  function updateSelBar() {
+    const n = selectedIds.size;
+    selBar.classList.toggle('hidden', n === 0);
+    selCount.textContent = `${n} selected`;
+  }
+
+  /* =====================================================================
+     INLINE TEXT TOOL
+     ===================================================================== */
+  let openEditorEl = null;
+  function openTextEditor(wx, wy) {
+    if (openEditorEl) commitTextEditor();
+    const sp = worldToScreen(wx, wy);
+    const ta = document.createElement('textarea');
+    ta.className = 'text-editor';
+    ta.placeholder = 'Type text…';
+    const fontSize = clamp(Math.round(24 + strokeWidth * 1.4), 18, 64);
+    ta.style.left = clamp(sp.x, 12, stageW - 160) + 'px';
+    ta.style.top = clamp(sp.y, 12, stageH - 70) + 'px';
+    ta.style.fontSize = Math.round(fontSize * Math.min(view.scale, 1.4)) + 'px';
+    ta.style.color = color;
+    ta.dataset.wx = wx;
+    ta.dataset.wy = wy;
+    ta.dataset.fs = fontSize;
+    stageEl.appendChild(ta);
+    openEditorEl = ta;
+    setTimeout(() => ta.focus(), 10);
+
+    ta.addEventListener('blur', commitTextEditor);
+    ta.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') { ta.value = ''; ta.blur(); }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') ta.blur();
+    });
+  }
+  function commitTextEditor() {
+    if (!openEditorEl) return;
+    const ta = openEditorEl;
+    openEditorEl = null;
+    const text = ta.value.trim();
+    const wx = parseFloat(ta.dataset.wx);
+    const wy = parseFloat(ta.dataset.wy);
+    const fontSize = parseFloat(ta.dataset.fs) || 28;
+    ta.remove();
+    if (!text) return;
+    const page = currentPage();
+    pushUndo(page);
+    page.items.push({ id: uid(), kind: 'text', x: wx, y: wy, text, color, fontSize });
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(page.id);
+  }
+
+  /* =====================================================================
+     PAGES SIDEBAR (Add, Delete, Switch, Drag-to-Reorder)
+     ===================================================================== */
+  function drawPageToCanvas(page, outCanvas, targetW, targetH) {
+    outCanvas.width = targetW;
+    outCanvas.height = targetH;
+    const ctx = outCanvas.getContext('2d');
+    ctx.fillStyle = resolvePageBgHex(page);
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    const sx = targetW / page.width;
+    const sy = targetH / page.height;
+    ctx.save();
+    ctx.scale(sx, sy);
+
+    const img = getCachedBgImg(page);
+    if (img) ctx.drawImage(img, 0, 0, page.width, page.height);
+    else drawPagePattern(ctx, page, page.width, page.height);
+
+    // Draw annotations on an offscreen canvas so pixelErase never eats the background
+    const off = document.createElement('canvas');
+    off.width = targetW; off.height = targetH;
+    const octx = off.getContext('2d');
+    octx.scale(sx, sy);
+    const pageDark = isPageDark(page);
+    for (const it of page.items) drawItem(octx, it, pageDark);
+    ctx.restore();
+
+    ctx.drawImage(off, 0, 0);
+  }
+
+  function renderSidebar() {
+    pageListEl.innerHTML = '';
+    const idx = doc.pages.findIndex((p) => p.id === doc.currentPageId);
+    pageMetaEl.textContent = `${idx + 1} / ${doc.pages.length}`;
+    pageBgSelect.value = currentPage().bgType || 'auto';
+
+    doc.pages.forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'page-item' + (p.id === doc.currentPageId ? ' active' : '');
+      card.dataset.pid = p.id;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'page-thumb-wrap';
+      const tc = document.createElement('canvas');
+      tc.id = 'thumb-' + p.id;
+      drawPageToCanvas(p, tc, 240, Math.round(240 * (p.height / p.width)));
+      wrap.appendChild(tc);
+
+      const foot = document.createElement('div');
+      foot.className = 'page-item-foot';
+      const num = document.createElement('span');
+      num.className = 'page-num';
+      num.textContent = `Page ${i + 1}`;
+      const del = document.createElement('button');
+      del.className = 'page-del';
+      del.setAttribute('aria-label', `Delete page ${i + 1}`);
+      del.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+      del.addEventListener('pointerdown', (e) => e.stopPropagation());
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deletePage(p.id);
+      });
+      foot.append(num, del);
+      card.append(wrap, foot);
+
+      // Tap to switch, hold-drag vertically to reorder (works seamlessly on touch tablets!)
+      let dragStartY = 0, dragging = false, moved = false;
+      card.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.page-del')) return;
+        dragStartY = e.clientY;
+        dragging = true; moved = false;
+        card.setPointerCapture(e.pointerId);
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        if (!moved && Math.abs(e.clientY - dragStartY) > 10) {
+          moved = true;
+          card.classList.add('dragging');
+        }
+        if (moved) {
+          const cards = [...pageListEl.querySelectorAll('.page-item')];
+          const target = cards.find((c) => {
+            if (c === card) return false;
+            const r = c.getBoundingClientRect();
+            return e.clientY >= r.top && e.clientY <= r.bottom;
+          });
+          cards.forEach((c) => c.classList.remove('drop-target'));
+          if (target) target.classList.add('drop-target');
+        }
+      });
+      const finishDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        card.classList.remove('dragging');
+        const cards = [...pageListEl.querySelectorAll('.page-item')];
+        cards.forEach((c) => c.classList.remove('drop-target'));
+        if (!moved) {
+          switchPage(p.id);
+          return;
+        }
+        // Reorder to drop position
+        const target = cards.find((c) => {
+          if (c === card) return false;
+          const r = c.getBoundingClientRect();
+          return e.clientY >= r.top && e.clientY <= r.bottom;
+        });
+        if (target) {
+          const fromIdx = doc.pages.findIndex((x) => x.id === p.id);
+          const toIdx = doc.pages.findIndex((x) => x.id === target.dataset.pid);
+          if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+            const [item] = doc.pages.splice(fromIdx, 1);
+            doc.pages.splice(toIdx, 0, item);
+            renderSidebar();
+            scheduleSave();
+          }
+        }
+      };
+      card.addEventListener('pointerup', finishDrag);
+      card.addEventListener('pointercancel', finishDrag);
+
+      pageListEl.appendChild(card);
+    });
+  }
+
+  function scheduleThumb(pageId) {
+    clearTimeout(thumbTimer);
+    thumbTimer = setTimeout(() => {
+      const p = doc.pages.find((x) => x.id === pageId);
+      const tc = $('thumb-' + pageId);
+      if (p && tc) drawPageToCanvas(p, tc, 240, Math.round(240 * (p.height / p.width)));
+    }, 120);
+  }
+
+  function switchPage(pageId) {
+    if (doc.currentPageId === pageId) {
+      if (window.innerWidth <= 820) toggleSidebar(false);
+      return;
+    }
+    commitTextEditor();
+    doc.currentPageId = pageId;
+    selectedIds.clear();
+    updateSelBar();
+    laserTrail = [];
+    fitPageToView(currentPage());
+    renderSidebar();
+    scheduleSave();
+    if (window.innerWidth <= 820) toggleSidebar(false);
+  }
+
+  function addPage() {
+    commitTextEditor();
+    const p = makePage();
+    const idx = doc.pages.findIndex((x) => x.id === doc.currentPageId);
+    doc.pages.splice(idx + 1, 0, p);
+    doc.currentPageId = p.id;
+    fitPageToView(p);
+    renderSidebar();
+    scheduleSave();
+  }
+
+  function deletePage(id) {
+    if (doc.pages.length <= 1) {
+      const p = doc.pages[0];
+      pushUndo(p);
+      p.items = [];
+      p.bgImage = null;
+      bgImgCache.delete(p.id);
+      markDirty(true, true, true);
+      renderSidebar();
+      scheduleSave();
+      toast('Cleared last page');
+      return;
+    }
+    const idx = doc.pages.findIndex((x) => x.id === id);
+    if (idx < 0) return;
+    doc.pages.splice(idx, 1);
+    bgImgCache.delete(id);
+    historyMap.delete(id);
+    if (doc.currentPageId === id) {
+      doc.currentPageId = doc.pages[Math.max(0, idx - 1)].id;
+      fitPageToView(currentPage());
+    }
+    renderSidebar();
+    scheduleSave();
+  }
+
+  function toggleSidebar(force) {
+    settings.sidebarOpen = typeof force === 'boolean' ? force : !settings.sidebarOpen;
+    sidebarEl.classList.toggle('collapsed', !settings.sidebarOpen);
+    saveSettings();
+    setTimeout(resizeCanvases, 195);
+  }
+
+  /* =====================================================================
+     FLOATING DRAGGABLE TOOLBAR (Snaps to edges, auto-orients, saves pos)
+     ===================================================================== */
+  function applyToolbarLayout() {
+    const tb = settings.toolbar;
+    toolbarEl.classList.toggle('collapsed', !!tb.collapsed);
+    toolbarEl.classList.toggle('vertical', tb.orient !== 'horizontal');
+    toolbarEl.classList.toggle('horizontal', tb.orient === 'horizontal');
+
+    const w = toolbarEl.offsetWidth || 58;
+    const h = toolbarEl.offsetHeight || 360;
+    const maxX = Math.max(8, window.innerWidth - w - 8);
+    const maxY = Math.max(8, window.innerHeight - h - 8);
+    tb.x = clamp(tb.x, 8, maxX);
+    tb.y = clamp(tb.y, 8, maxY);
+    toolbarEl.style.left = tb.x + 'px';
+    toolbarEl.style.top = tb.y + 'px';
+  }
+
+  (function initToolbarDrag() {
+    let dragging = false, moved = false, ox = 0, oy = 0, sx = 0, sy = 0;
+    tbHandle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      dragging = true; moved = false;
+      const r = toolbarEl.getBoundingClientRect();
+      ox = e.clientX - r.left; oy = e.clientY - r.top;
+      sx = e.clientX; sy = e.clientY;
+      tbHandle.setPointerCapture(e.pointerId);
+    });
+    tbHandle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      e.stopPropagation();
+      if (!moved && dist(e.clientX, e.clientY, sx, sy) > 6) moved = true;
+      if (!moved) return;
+      const maxX = Math.max(8, window.innerWidth - toolbarEl.offsetWidth - 8);
+      const maxY = Math.max(8, window.innerHeight - toolbarEl.offsetHeight - 8);
+      settings.toolbar.x = clamp(e.clientX - ox, 8, maxX);
+      settings.toolbar.y = clamp(e.clientY - oy, 8, maxY);
+      toolbarEl.style.left = settings.toolbar.x + 'px';
+      toolbarEl.style.top = settings.toolbar.y + 'px';
+    });
+    const end = (e) => {
+      if (!dragging) return;
+      e.stopPropagation();
+      dragging = false;
+      if (!moved) {
+        settings.toolbar.collapsed = !settings.toolbar.collapsed;
+        applyToolbarLayout();
+        saveSettings();
+        return;
+      }
+      // Gentle edge snap + auto horizontal/vertical orientation
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const r = toolbarEl.getBoundingClientRect();
+      const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+      const dL = r.left, dR = vw - r.right, dT = r.top - 56, dB = vh - r.bottom;
+      const minD = Math.min(dL, dR, dT, dB);
+      if (minD < 90) {
+        if (minD === dT) { settings.toolbar.orient = 'horizontal'; settings.toolbar.y = 66; }
+        else if (minD === dB) { settings.toolbar.orient = 'horizontal'; settings.toolbar.y = vh - 70; }
+        else if (minD === dL) { settings.toolbar.orient = 'vertical'; settings.toolbar.x = 12; }
+        else { settings.toolbar.orient = 'vertical'; settings.toolbar.x = vw - 70; }
+      } else {
+        settings.toolbar.orient = (cy < 110 || cy > vh - 110) ? 'horizontal' : 'vertical';
+        settings.toolbar.x = cx - r.width * 0.5;
+        settings.toolbar.y = cy - r.height * 0.5;
+      }
+      requestAnimationFrame(() => {
+        applyToolbarLayout();
+        saveSettings();
+      });
+    };
+    tbHandle.addEventListener('pointerup', end);
+    tbHandle.addEventListener('pointercancel', end);
+    // Never leak toolbar touches to the canvas
+    toolbarEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+  })();
+
+  /* =====================================================================
+     TOOLS & POPOVERS
+     ===================================================================== */
+  function setTool(t) {
+    if (t === 'eraser' && tool === 'eraser') { toggleEraserPopover(); return; }
+    if (t === 'shape' && tool === 'shape') { toggleShapePopover(); return; }
+    tool = t;
+    closePopovers();
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.tool === tool));
+    if (t !== 'lasso') { selectedIds.clear(); updateSelBar(); markDirty(false, false, true); }
+  }
+
+  function updateColorSwatchUI() {
+    $('colorSwatchBtn').style.background = color;
+  }
+
+  function closePopovers() {
+    ['colorPop', 'shapePop', 'eraserPop', 'exportPop'].forEach((id) => $(id).classList.add('hidden'));
+  }
+
+  function positionPopover(pop, anchorEl) {
+    pop.classList.remove('hidden');
+    const ar = anchorEl.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    let left = ar.right + 10;
+    let top = ar.top;
+    if (left + pr.width > window.innerWidth - 10) left = ar.left - pr.width - 10;
+    if (left < 10) left = clamp(ar.left, 10, window.innerWidth - pr.width - 10);
+    if (ar.bottom + pr.height + 10 < window.innerHeight && settings.toolbar.orient === 'horizontal') {
+      top = ar.bottom + 10;
+      left = clamp(ar.left, 10, window.innerWidth - pr.width - 10);
+    }
+    top = clamp(top, 10, window.innerHeight - pr.height - 10);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function toggleColorPopover() {
+    const pop = $('colorPop');
+    if (!pop.classList.contains('hidden')) { closePopovers(); return; }
+    closePopovers();
+    pop.innerHTML = `
+      <div class="pop-label"><span>Color</span><span class="tabular" id="colHex">${color}</span></div>
+      <div class="swatch-grid">
+        ${PRESET_COLORS.map((c) => `<button class="swatch${c.toLowerCase() === color.toLowerCase() ? ' active' : ''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}
+      </div>
+      <div class="custom-color-row">
+        <span style="font-size:12px;color:var(--text-muted)">Custom color</span>
+        <input type="color" id="customColorInp" value="${color}" aria-label="Custom color" />
+      </div>
+      <div class="divider"></div>
+      <div class="pop-label"><span>Stroke width</span><span class="tabular" id="wVal">${strokeWidth} px</span></div>
+      <input type="range" id="widthRange" min="1" max="28" step="1" value="${strokeWidth}" />
+      <div class="width-preview-box"><span id="wDot" style="display:inline-block;border-radius:999px;background:${color};width:${strokeWidth * 1.4}px;height:${strokeWidth * 1.4}px"></span></div>
+    `;
+    pop.querySelectorAll('.swatch').forEach((s) => s.addEventListener('click', () => {
+      color = s.dataset.c; userPickedColor = true;
+      updateColorSwatchUI();
+      pop.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === s));
+      $('colHex').textContent = color;
+      $('customColorInp').value = color;
+      $('wDot').style.background = color;
+    }));
+    $('customColorInp').addEventListener('input', (ev) => {
+      color = ev.target.value; userPickedColor = true;
+      updateColorSwatchUI();
+      $('colHex').textContent = color;
+      $('wDot').style.background = color;
+    });
+    $('widthRange').addEventListener('input', (ev) => {
+      strokeWidth = Number(ev.target.value);
+      $('wVal').textContent = strokeWidth + ' px';
+      const d = Math.max(3, Math.min(28, strokeWidth * 1.4));
+      $('wDot').style.width = d + 'px';
+      $('wDot').style.height = d + 'px';
+    });
+    positionPopover(pop, $('btnColorWidth'));
+  }
+
+  function toggleShapePopover() {
+    const pop = $('shapePop');
+    if (!pop.classList.contains('hidden')) { closePopovers(); return; }
+    closePopovers();
+    const shapes = [['line', 'Line'], ['arrow', 'Arrow'], ['rect', 'Rectangle'], ['circle', 'Circle']];
+    pop.innerHTML = `<div class="pop-label"><span>Shape</span></div><div class="shape-grid">
+      ${shapes.map(([k, l]) => `<button class="pop-action${shapeType === k ? ' active' : ''}" data-sh="${k}" style="justify-content:center">${l}</button>`).join('')}
+    </div>`;
+    pop.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
+      shapeType = b.dataset.sh;
+      tool = 'shape';
+      document.querySelectorAll('.tool-btn[data-tool]').forEach((tb) => tb.classList.toggle('active', tb.dataset.tool === 'shape'));
+      closePopovers();
+    }));
+    positionPopover(pop, $('btnShapeTool'));
+  }
+
+  function toggleEraserPopover() {
+    const pop = $('eraserPop');
+    if (!pop.classList.contains('hidden')) { closePopovers(); return; }
+    closePopovers();
+    pop.innerHTML = `<div class="pop-label"><span>Eraser mode</span></div>
+      <div class="shape-grid">
+        <button class="pop-action${settings.eraserMode === 'stroke' ? ' active' : ''}" data-em="stroke" style="justify-content:center">Stroke</button>
+        <button class="pop-action${settings.eraserMode === 'pixel' ? ' active' : ''}" data-em="pixel" style="justify-content:center">Pixel</button>
+      </div>`;
+    pop.querySelectorAll('[data-em]').forEach((b) => b.addEventListener('click', () => {
+      settings.eraserMode = b.dataset.em;
+      saveSettings();
+      applyTheme();
+      closePopovers();
+      toast(`Eraser: ${settings.eraserMode} mode`);
+    }));
+    positionPopover(pop, document.querySelector('[data-tool="eraser"]'));
+  }
+
+  function toggleExportPopover() {
+    const pop = $('exportPop');
+    if (!pop.classList.contains('hidden')) { closePopovers(); return; }
+    closePopovers();
+    pop.innerHTML = `
+      <div class="pop-label"><span>Export</span></div>
+      <button class="pop-action" id="expPdf">Export all pages as PDF</button>
+      <button class="pop-action" id="expPng">Export current page as PNG</button>
+      <button class="pop-action" id="expBoard">Save project (.board)</button>
+    `;
+    $('expPdf').addEventListener('click', () => { closePopovers(); exportPDF(); });
+    $('expPng').addEventListener('click', () => { closePopovers(); exportPNG(); });
+    $('expBoard').addEventListener('click', () => { closePopovers(); saveBoardFile(); });
+    positionPopover(pop, $('btnExport'));
+  }
+
+  /* =====================================================================
+     IMPORT: PDF (pdf.js), PPTX (JSZip best-effort), Images, .board JSON
+     ===================================================================== */
+  async function handleImportFile(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    try {
+      if (name.endsWith('.pdf')) {
+        await importPDF(file);
+      } else if (name.endsWith('.pptx')) {
+        await importPPTX(file);
+      } else if (name.endsWith('.board') || name.endsWith('.json')) {
+        await loadBoardFile(file);
+      } else if (file.type.startsWith('image/')) {
+        await importImageFile(file);
+      } else {
+        toast('Unsupported file. Use PDF, PPTX, image, or .board', 'err');
+      }
+    } catch (err) {
+      toast('Could not open file: ' + (err && err.message ? err.message : 'unknown error'), 'err');
+    }
+  }
+
+  async function importPDF(file) {
+    if (!window.pdfjsLib) {
+      toast('PDF library not cached yet. Connect once online to enable PDF import.', 'err');
+      return;
+    }
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    toast('Importing PDF…');
+    const buf = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+    const newPages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const vp1 = page.getViewport({ scale: 1 });
+      const targetScale = clamp(1600 / Math.max(vp1.width, vp1.height), 1, 2.2);
+      const vp = page.getViewport({ scale: targetScale });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width);
+      c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      newPages.push(makePage({
+        width: c.width,
+        height: c.height,
+        bgType: 'white',
+        bgImage: c.toDataURL('image/jpeg', 0.88)
+      }));
+    }
+    if (newPages.length) {
+      appendImportedPages(file.name.replace(/\.pdf$/i, ''), newPages);
+      toast(`Imported ${newPages.length} PDF page${newPages.length > 1 ? 's' : ''}`, 'ok');
+    }
+  }
+
+  /* Best-effort PPTX importer using JSZip + slide XML parser */
+  async function importPPTX(file) {
+    if (!window.JSZip) {
+      toast('PPTX library not cached yet. Connect once online to enable PPTX import.', 'err');
+      return;
+    }
+    toast('Importing PPTX slides…');
+    let zip;
+    try {
+      zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    } catch {
+      toast("Couldn't read this PPTX archive.", 'err');
+      return;
+    }
+
+    // Read slide size (EMU) from presentation.xml
+    let sldW = 9144000, sldH = 5143500; // default 16:9
+    const presXml = await zip.file('ppt/presentation.xml')?.async('string');
+    if (presXml) {
+      try {
+        const pd = new DOMParser().parseFromString(presXml, 'application/xml');
+        const sz = pd.getElementsByTagName('p:sldSz')[0];
+        if (sz) {
+          sldW = Number(sz.getAttribute('cx')) || sldW;
+          sldH = Number(sz.getAttribute('cy')) || sldH;
+        }
+      } catch {}
+    }
+    const outW = 1600;
+    const outH = Math.round(outW * (sldH / sldW));
+
+    const slideFiles = Object.keys(zip.files)
+      .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+      .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+
+    if (!slideFiles.length) {
+      toast("Couldn't find slides in this PPTX file.", 'err');
+      return;
+    }
+
+    const schemeMap = {
+      tx1: '#18202c', dk1: '#18202c', bg1: '#ffffff', lt1: '#ffffff',
+      tx2: '#334155', dk2: '#334155', bg2: '#f1f5f9', lt2: '#f1f5f9',
+      accent1: '#4f6fa8', accent2: '#d97757', accent3: '#6bbf96',
+      accent4: '#e2b755', accent5: '#5b9bd5', accent6: '#7c93c3'
+    };
+
+    const getColor = (el, fallback) => {
+      if (!el) return fallback;
+      const srgb = el.getElementsByTagName('a:srgbClr')[0];
+      if (srgb && srgb.getAttribute('val')) return '#' + srgb.getAttribute('val');
+      const sch = el.getElementsByTagName('a:schemeClr')[0];
+      if (sch && schemeMap[sch.getAttribute('val')]) return schemeMap[sch.getAttribute('val')];
+      return fallback;
+    };
+
+    const imported = [];
+    for (let i = 0; i < slideFiles.length; i++) {
+      const path = slideFiles[i];
+      const slideNum = path.match(/\d+/)[0];
+      try {
+        const xmlStr = await zip.file(path).async('string');
+        const xml = new DOMParser().parseFromString(xmlStr, 'application/xml');
+        if (xml.getElementsByTagName('parsererror').length) throw new Error('XML parse error');
+
+        // Build relationships map for embedded images
+        const rels = {};
+        const relPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
+        const relStr = await zip.file(relPath)?.async('string');
+        if (relStr) {
+          const rdoc = new DOMParser().parseFromString(relStr, 'application/xml');
+          Array.from(rdoc.getElementsByTagName('Relationship')).forEach((r) => {
+            rels[r.getAttribute('Id')] = r.getAttribute('Target');
+          });
+        }
+
+        const c = document.createElement('canvas');
+        c.width = outW; c.height = outH;
+        const ctx = c.getContext('2d');
+        // Slide background fill
+        const bgNode = xml.getElementsByTagName('p:bg')[0];
+        ctx.fillStyle = getColor(bgNode, '#ffffff');
+        ctx.fillRect(0, 0, outW, outH);
+
+        const sx = outW / sldW, sy = outH / sldH;
+        const spTree = xml.getElementsByTagName('p:spTree')[0];
+        const children = spTree ? Array.from(spTree.children) : [];
+
+        for (const node of children) {
+          const tag = node.tagName;
+          const xfrm = node.getElementsByTagName('a:xfrm')[0];
+          const off = xfrm?.getElementsByTagName('a:off')[0];
+          const ext = xfrm?.getElementsByTagName('a:ext')[0];
+          if (!off || !ext) continue;
+          const x = Number(off.getAttribute('x')) * sx;
+          const y = Number(off.getAttribute('y')) * sy;
+          const w = Number(ext.getAttribute('cx')) * sx;
+          const h = Number(ext.getAttribute('cy')) * sy;
+
+          if (tag === 'p:pic') {
+            const blip = node.getElementsByTagName('a:blip')[0];
+            const rid = blip?.getAttribute('r:embed');
+            const target = rid && rels[rid];
+            if (target) {
+              const norm = 'ppt/' + target.replace(/^\.\.\//, '').replace(/^\/+/, '');
+              const mediaFile = zip.file(norm) || zip.file(target.replace(/^\/+/, ''));
+              if (mediaFile) {
+                const b64 = await mediaFile.async('base64');
+                const extn = (norm.split('.').pop() || 'png').toLowerCase();
+                const mime = extn === 'jpg' ? 'image/jpeg' : extn === 'svg' ? 'image/svg+xml' : `image/${extn}`;
+                await new Promise((res) => {
+                  const im = new Image();
+                  im.onload = () => { ctx.drawImage(im, x, y, w, h); res(); };
+                  im.onerror = () => res();
+                  im.src = `data:${mime};base64,${b64}`;
+                });
+              }
+            }
+          } else if (tag === 'p:sp') {
+            const spPr = node.getElementsByTagName('p:spPr')[0];
+            const fillEl = spPr?.getElementsByTagName('a:solidFill')[0];
+            const lnEl = spPr?.getElementsByTagName('a:ln')[0];
+            const prst = spPr?.getElementsByTagName('a:prstGeom')[0]?.getAttribute('prst') || 'rect';
+            if (fillEl || (lnEl && !lnEl.getElementsByTagName('a:noFill').length)) {
+              ctx.save();
+              ctx.beginPath();
+              if (prst === 'ellipse') ctx.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+              else if (prst === 'roundRect') ctx.roundRect ? ctx.roundRect(x, y, w, h, Math.min(w, h) * 0.1) : ctx.rect(x, y, w, h);
+              else ctx.rect(x, y, w, h);
+              if (fillEl) { ctx.fillStyle = getColor(fillEl, '#e2e8f0'); ctx.fill(); }
+              if (lnEl && !lnEl.getElementsByTagName('a:noFill').length) {
+                ctx.strokeStyle = getColor(lnEl, '#64748b');
+                ctx.lineWidth = Math.max(1, (Number(lnEl.getAttribute('w')) || 12700) * sx);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+
+            // Text boxes inside shape
+            const txBody = node.getElementsByTagName('p:txBody')[0];
+            if (txBody) {
+              const paras = Array.from(txBody.getElementsByTagName('a:p'));
+              let ty = y + 10;
+              for (const p of paras) {
+                const runs = Array.from(p.getElementsByTagName('a:r'));
+                if (!runs.length) { ty += 20; continue; }
+                const pPr = p.getElementsByTagName('a:pPr')[0];
+                const algn = pPr?.getAttribute('algn') || 'l';
+                const fullText = runs.map((r) => r.getElementsByTagName('a:t')[0]?.textContent || '').join('');
+                const firstRPr = runs[0].getElementsByTagName('a:rPr')[0];
+                const szPt = Number(firstRPr?.getAttribute('sz')) ? Number(firstRPr.getAttribute('sz')) / 100 : 18;
+                const fpx = clamp(Math.round(szPt * (outW / 720)), 14, 96);
+                const bold = firstRPr?.getAttribute('b') === '1' ? '700 ' : '400 ';
+                ctx.save();
+                ctx.font = `${bold}${fpx}px "Segoe UI Variable", system-ui, sans-serif`;
+                ctx.fillStyle = getColor(firstRPr?.getElementsByTagName('a:solidFill')[0], '#18202c');
+                ctx.textBaseline = 'top';
+                ctx.textAlign = algn === 'ctr' ? 'center' : algn === 'r' ? 'right' : 'left';
+                const tx = algn === 'ctr' ? x + w / 2 : algn === 'r' ? x + w - 10 : x + 10;
+                // Simple word wrap
+                const words = fullText.split(/\s+/);
+                let line = '';
+                const maxW = Math.max(40, w - 20);
+                for (const wd of words) {
+                  const test = line ? line + ' ' + wd : wd;
+                  if (ctx.measureText(test).width > maxW && line) {
+                    ctx.fillText(line, tx, ty);
+                    ty += fpx * 1.24;
+                    line = wd;
+                  } else line = test;
+                }
+                if (line) { ctx.fillText(line, tx, ty); ty += fpx * 1.32; }
+                ctx.restore();
+              }
+            }
+          }
+        }
+        imported.push(makePage({
+          width: outW, height: outH, bgType: 'white',
+          bgImage: c.toDataURL('image/jpeg', 0.88)
+        }));
+      } catch {
+        toast(`Couldn't import slide ${slideNum}. Continuing…`, 'err');
+      }
+    }
+
+    if (imported.length) {
+      appendImportedPages(file.name.replace(/\.pptx$/i, ''), imported);
+      toast(`Imported ${imported.length} slide${imported.length > 1 ? 's' : ''}`, 'ok');
+    } else {
+      toast("Couldn't import any slides from this PPTX.", 'err');
+    }
+  }
+
+  async function importImageFile(file) {
+    const dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = rej;
+      fr.readAsDataURL(file);
+    });
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = dataUrl;
+    });
+    const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const p = makePage({
+      width: Math.round(img.width * scale),
+      height: Math.round(img.height * scale),
+      bgType: 'white',
+      bgImage: dataUrl
+    });
+    appendImportedPages(file.name.replace(/\.[^.]+$/, ''), [p]);
+    toast('Image imported as locked background', 'ok');
+  }
+
+  function appendImportedPages(newTitle, newPages) {
+    const onlyEmpty = doc.pages.length === 1 && !doc.pages[0].items.length && !doc.pages[0].bgImage;
+    if (onlyEmpty) {
+      doc.pages = newPages;
+      doc.title = newTitle || doc.title;
+      docTitleEl.value = doc.title;
+    } else {
+      doc.pages.push(...newPages);
+    }
+    doc.currentPageId = newPages[0].id;
+    fitPageToView(currentPage());
+    renderSidebar();
+    scheduleSave();
+  }
+
+  /* =====================================================================
+     EXPORT: PDF (jsPDF), PNG, .board JSON
+     ===================================================================== */
+  function exportPDF() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      toast('PDF export library not cached yet. Connect once online.', 'err');
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const first = doc.pages[0];
+    const pdf = new jsPDF({
+      orientation: first.width >= first.height ? 'l' : 'p',
+      unit: 'px',
+      format: [first.width, first.height],
+      hotfixes: ['px_scaling']
+    });
+    doc.pages.forEach((p, idx) => {
+      if (idx > 0) pdf.addPage([p.width, p.height], p.width >= p.height ? 'l' : 'p');
+      const c = document.createElement('canvas');
+      drawPageToCanvas(p, c, p.width, p.height);
+      pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, p.width, p.height);
+    });
+    pdf.save(`${safeName(doc.title)}.pdf`);
+    toast('PDF exported', 'ok');
+  }
+
+  function exportPNG() {
+    const p = currentPage();
+    const c = document.createElement('canvas');
+    drawPageToCanvas(p, c, p.width, p.height);
+    c.toBlob((blob) => {
+      if (!blob) return;
+      downloadBlob(blob, `${safeName(doc.title)}-page-${doc.pages.indexOf(p) + 1}.png`);
+      toast('PNG exported', 'ok');
+    }, 'image/png');
+  }
+
+  function saveBoardFile() {
+    const blob = new Blob([JSON.stringify({ app: 'Slateboard', version: 1, doc })], { type: 'application/json' });
+    downloadBlob(blob, `${safeName(doc.title)}.board`);
+    toast('Saved .board project file', 'ok');
+  }
+
+  async function loadBoardFile(file) {
+    const parsed = JSON.parse(await file.text());
+    const loaded = parsed.doc || parsed;
+    if (!loaded || !Array.isArray(loaded.pages) || !loaded.pages.length) {
+      throw new Error('Invalid .board file');
+    }
+    doc = loaded;
+    doc.currentPageId = doc.pages[0].id;
+    bgImgCache.clear();
+    historyMap.clear();
+    selectedIds.clear();
+    updateSelBar();
+    docTitleEl.value = doc.title || 'Untitled Board';
+    fitPageToView(currentPage());
+    renderSidebar();
+    scheduleSave();
+    toast('Opened project file', 'ok');
+  }
+
+  function safeName(s) {
+    return (s || 'slateboard').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'slateboard';
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function downloadPwaZip() {
+    // Prefer pre-built clean static ZIP if available (zero Vite dev script injection)
+    try {
+      const check = await fetch('./whiteboard-pwa.zip', { method: 'HEAD' });
+      if (check.ok) {
+        const res = await fetch('./whiteboard-pwa.zip');
+        downloadBlob(await res.blob(), 'whiteboard-pwa.zip');
+        toast('Downloaded whiteboard-pwa.zip', 'ok');
+        return;
+      }
+    } catch {}
+    if (!window.JSZip) {
+      toast('ZIP builder unavailable offline.', 'err');
+      return;
+    }
+    const zip = new window.JSZip();
+    for (const f of ['index.html', 'manifest.json', 'sw.js', 'icon-512.png']) {
+      const res = await fetch('./' + f);
+      if (res.ok) zip.file(f, f.endsWith('.png') ? await res.blob() : await res.text());
+    }
+    downloadBlob(await zip.generateAsync({ type: 'blob' }), 'whiteboard-pwa.zip');
+    toast('Downloaded whiteboard-pwa.zip', 'ok');
+  }
+
+  /* =====================================================================
+     PALM & FINGER CALIBRATION
+     ===================================================================== */
+  function startCalibration(kind) {
+    $('settingsBackdrop').classList.add('hidden');
+    calState = { kind, samples: [], best: 0 };
+    $('calTitle').textContent = kind === 'palm' ? 'Calibrate palm' : 'Calibrate finger';
+    $('calDesc').textContent = kind === 'palm'
+      ? 'Rest your palm or side of hand inside the box once. Threshold will be set to ~60% of it.'
+      : 'Touch and drag slightly with one normal fingertip inside the box.';
+    $('calReadout').textContent = 'Waiting for touch…';
+    $('calApply').disabled = true;
+    $('calOverlay').classList.remove('hidden');
+  }
+
+  const calBox = $('calBox');
+  function handleCalTouch(e) {
+    if (!calState) return;
+    e.preventDefault();
+    const c = readContact(e);
+    if (c.maxDim > 0) {
+      calState.samples.push(c.maxDim);
+      calState.best = Math.max(...calState.samples);
+      const med = calState.samples.slice().sort((a, b) => a - b)[Math.floor(calState.samples.length / 2)];
+      const displayVal = calState.kind === 'palm' ? calState.best : med;
+      $('calReadout').textContent = `${Math.round(c.w)} × ${Math.round(c.h)} px  (peak ${Math.round(displayVal)} px)`;
+      $('calApply').disabled = false;
+    } else {
+      $('calReadout').textContent = 'Browser reported no contact size (3-touch cluster fallback active)';
+    }
+  }
+  calBox.addEventListener('pointerdown', handleCalTouch);
+  calBox.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') handleCalTouch(e); });
+
+  $('calCancel').addEventListener('click', () => {
+    calState = null;
+    $('calOverlay').classList.add('hidden');
+  });
+  $('calApply').addEventListener('click', () => {
+    if (!calState || !calState.samples.length) return;
+    if (calState.kind === 'finger') {
+      const sorted = calState.samples.slice().sort((a, b) => a - b);
+      settings.fingerBaseline = clamp(Math.round(sorted[Math.floor(sorted.length * 0.65)]), 8, 60);
+      if (settings.palmThreshold < settings.fingerBaseline + 8) {
+        settings.palmThreshold = clamp(settings.fingerBaseline + 12, 18, 120);
+      }
+      toast(`Finger baseline saved (${settings.fingerBaseline} px)`, 'ok');
+    } else {
+      const proposed = Math.round(calState.best * 0.6);
+      settings.palmThreshold = clamp(Math.max(proposed, settings.fingerBaseline + 8), 18, 120);
+      toast(`Palm threshold set to ${settings.palmThreshold} px`, 'ok');
+    }
+    calState = null;
+    $('calOverlay').classList.add('hidden');
+    saveSettings();
+    applyTheme();
+  });
+
+  /* =====================================================================
+     AUTOSAVE / LOAD (IndexedDB)
+     ===================================================================== */
+  function saveSettings() { idbSet('settings', settings); }
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { idbSet('doc', doc); }, 250);
+  }
+
+  async function initSession() {
+    const savedSettings = await idbGet('settings');
+    if (savedSettings) {
+      settings = { ...DEFAULT_SETTINGS, ...savedSettings, toolbar: { ...DEFAULT_SETTINGS.toolbar, ...(savedSettings.toolbar || {}) } };
+    }
+    const savedDoc = await idbGet('doc');
+    if (savedDoc && Array.isArray(savedDoc.pages) && savedDoc.pages.length) {
+      doc = savedDoc;
+      if (!doc.currentPageId) doc.currentPageId = doc.pages[0].id;
+    } else {
+      const p = makePage();
+      doc = { title: 'Untitled Board', currentPageId: p.id, pages: [p] };
+    }
+    docTitleEl.value = doc.title || 'Untitled Board';
+    if (window.innerWidth <= 820) settings.sidebarOpen = false;
+    sidebarEl.classList.toggle('collapsed', !settings.sidebarOpen);
+    applyTheme();
+    resizeCanvases();
+    fitPageToView(currentPage());
+    applyToolbarLayout();
+  }
+
+  /* =====================================================================
+     PRESENTATION / FULLSCREEN
+     ===================================================================== */
+  function togglePresentation(force) {
+    const entering = typeof force === 'boolean' ? force : !appEl.classList.contains('presenting');
+    appEl.classList.toggle('presenting', entering);
+    if (entering && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (!entering && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    setTimeout(() => { resizeCanvases(); fitPageToView(currentPage()); }, 200);
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && appEl.classList.contains('presenting')) {
+      appEl.classList.remove('presenting');
+      setTimeout(resizeCanvases, 180);
+    }
+  });
+
+  /* =====================================================================
+     PWA INSTALL & OFFLINE STATUS
+     ===================================================================== */
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function refreshInstallButtons() {
+    if (isStandalone) {
+      $('btnInstallTop').classList.add('hidden');
+      $('btnInstallSettings').classList.add('hidden');
+      return;
+    }
+    const show = Boolean(deferredInstall) || isIOS;
+    $('btnInstallTop').classList.toggle('hidden', !show);
+    $('btnInstallSettings').classList.toggle('hidden', !show);
+  }
+  async function triggerInstall() {
+    if (deferredInstall) {
+      await deferredInstall.prompt();
+      const { outcome } = await deferredInstall.userChoice;
+      if (outcome === 'accepted') deferredInstall = null;
+      refreshInstallButtons();
+    } else if (isIOS) {
+      $('iosBackdrop').classList.remove('hidden');
+    }
+  }
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; refreshInstallButtons(); });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; refreshInstallButtons(); });
+  $('btnInstallTop').addEventListener('click', triggerInstall);
+  $('btnInstallSettings').addEventListener('click', triggerInstall);
+  $('btnCloseIos').addEventListener('click', () => $('iosBackdrop').classList.add('hidden'));
+  $('btnDoneIos').addEventListener('click', () => $('iosBackdrop').classList.add('hidden'));
+  refreshInstallButtons();
+
+  function updateOnline() { $('offlineChip').classList.toggle('hidden', navigator.onLine); }
+  window.addEventListener('online', updateOnline);
+  window.addEventListener('offline', updateOnline);
+  updateOnline();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  /* =====================================================================
+     UI EVENT WIRING
+     ===================================================================== */
+  $('btnSidebar').addEventListener('click', () => toggleSidebar());
+  $('btnAddPage').addEventListener('click', addPage);
+  docTitleEl.addEventListener('change', () => { doc.title = docTitleEl.value.trim() || 'Untitled Board'; scheduleSave(); });
+  pageBgSelect.addEventListener('change', () => {
+    const p = currentPage();
+    p.bgType = pageBgSelect.value;
+    markDirty(true, true, false);
+    scheduleThumb(p.id);
+    scheduleSave();
+  });
+
+  document.querySelectorAll('.tool-btn[data-tool]').forEach((b) =>
+    b.addEventListener('click', () => setTool(b.dataset.tool)));
+  $('btnColorWidth').addEventListener('click', toggleColorPopover);
+  $('btnUndo').addEventListener('click', undo);
+  $('btnRedo').addEventListener('click', redo);
+  $('btnClearPage').addEventListener('click', () => {
+    const p = currentPage();
+    if (!p.items.length) return;
+    pushUndo(p);
+    p.items = [];
+    selectedIds.clear();
+    updateSelBar();
+    markDirty(false, true, true);
+    scheduleSave();
+    scheduleThumb(p.id);
+    toast('Page cleared');
+  });
+
+  $('btnImport').addEventListener('click', () => { fileInput.value = ''; fileInput.click(); });
+  $('btnExport').addEventListener('click', toggleExportPopover);
+  $('btnPresent').addEventListener('click', () => togglePresentation(true));
+  $('btnExitPresent').addEventListener('click', () => togglePresentation(false));
+  $('btnSettings').addEventListener('click', () => $('settingsBackdrop').classList.remove('hidden'));
+  $('btnCloseSettings').addEventListener('click', () => $('settingsBackdrop').classList.add('hidden'));
+  $('settingsBackdrop').addEventListener('click', (e) => { if (e.target === $('settingsBackdrop')) $('settingsBackdrop').classList.add('hidden'); });
+  $('zoomChip').addEventListener('click', () => fitPageToView(currentPage()));
+  $('btnDeleteSel').addEventListener('click', deleteSelected);
+  $('btnClearSel').addEventListener('click', () => { selectedIds.clear(); updateSelBar(); markDirty(false, false, true); });
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) handleImportFile(e.target.files[0]);
+  });
+
+  // Theme & Mode switches
+  document.querySelectorAll('[data-theme-btn]').forEach((b) => b.addEventListener('click', () => {
+    settings.theme = b.dataset.themeBtn; saveSettings(); applyTheme();
+  }));
+  document.querySelectorAll('[data-mode-btn]').forEach((b) => b.addEventListener('click', () => {
+    settings.mode = b.dataset.modeBtn; saveSettings(); applyTheme();
+  }));
+  document.querySelectorAll('[data-erase-btn]').forEach((b) => b.addEventListener('click', () => {
+    settings.eraserMode = b.dataset.eraseBtn; saveSettings(); applyTheme();
+  }));
+
+  $('togPalm').addEventListener('click', () => {
+    settings.palmEnabled = !settings.palmEnabled; saveSettings(); applyTheme();
+  });
+  $('togDebug').addEventListener('click', () => {
+    settings.debugOverlay = !settings.debugOverlay;
+    if (!settings.debugOverlay) lastDebugContacts = [];
+    saveSettings(); applyTheme();
+  });
+  $('palmThreshSlider').addEventListener('input', (e) => {
+    settings.palmThreshold = Number(e.target.value);
+    $('palmThreshVal').textContent = settings.palmThreshold + ' px';
+    saveSettings();
+  });
+  $('btnCalFinger').addEventListener('click', () => startCalibration('finger'));
+  $('btnCalPalm').addEventListener('click', () => startCalibration('palm'));
+  $('btnSaveBoard').addEventListener('click', saveBoardFile);
+  $('btnOpenBoard').addEventListener('click', () => { fileInput.value = ''; fileInput.click(); $('settingsBackdrop').classList.add('hidden'); });
+  $('btnDownloadZip').addEventListener('click', downloadPwaZip);
+
+  // Drag-and-drop onto window
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
+      dragDepth++; $('dropVeil').classList.remove('hidden');
+    }
+  });
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) $('dropVeil').classList.add('hidden');
+  });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault(); dragDepth = 0;
+    $('dropVeil').classList.add('hidden');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleImportFile(f);
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+
+    if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && k === 'o') { e.preventDefault(); fileInput.value = ''; fileInput.click(); return; }
+    if (mod && k === 's') { e.preventDefault(); saveBoardFile(); return; }
+    if (mod && k === 'e') { e.preventDefault(); toggleExportPopover(); return; }
+    if (e.key === 'F11') { e.preventDefault(); togglePresentation(); return; }
+    if (e.key === 'Escape') {
+      closePopovers();
+      $('settingsBackdrop').classList.add('hidden');
+      $('iosBackdrop').classList.add('hidden');
+      if (calState) { calState = null; $('calOverlay').classList.add('hidden'); }
+      if (appEl.classList.contains('presenting')) togglePresentation(false);
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); return; }
+    if (e.key === 'PageDown') {
+      e.preventDefault();
+      const i = doc.pages.findIndex((p) => p.id === doc.currentPageId);
+      if (i < doc.pages.length - 1) switchPage(doc.pages[i + 1].id);
+      return;
+    }
+    if (e.key === 'PageUp') {
+      e.preventDefault();
+      const i = doc.pages.findIndex((p) => p.id === doc.currentPageId);
+      if (i > 0) switchPage(doc.pages[i - 1].id);
+      return;
+    }
+    const map = { p: 'pen', m: 'marker', h: 'highlighter', e: 'eraser', t: 'text', l: 'laser', s: 'shape', v: 'lasso' };
+    if (!mod && map[k]) setTool(map[k]);
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvases();
+    applyToolbarLayout();
+  });
+
+  initSession();
+})();
+</script>
+</body>
+</html>
